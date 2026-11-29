@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+add_compile_options(-Wall -Wextra -Wunused-variable)
+
 find_package(Vulkan REQUIRED COMPONENTS volk shaderc_combined) # shaderc_combined -> runtime shader compiler
 find_package(SDL3 CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
@@ -62,3 +64,7 @@ if(UNIX AND NOT APPLE)
                 SPIRV-Tools
         )
 endif()
+
+target_compile_options(VulkanEngine PRIVATE
+        $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wno-missing-field-initializers>
+)

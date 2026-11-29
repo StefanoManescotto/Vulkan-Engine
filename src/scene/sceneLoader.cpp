@@ -76,7 +76,7 @@ namespace SceneLoader {
 
     std::vector<Image> loadImages(tg3_model model, std::filesystem::path path) {
         std::vector<Image> images(model.images_count);
-        for (int i = 0; i < model.images_count; i++) {
+        for (uint32_t i = 0; i < model.images_count; i++) {
             Image &img = images[i];
             std::filesystem::path imagePath = path / model.images[i].uri.data; // get the absolute path
             
@@ -92,10 +92,10 @@ namespace SceneLoader {
         return images;
     }
 
-    std::vector<uint32_t> uploadImages(std::vector<Image> images) {
-        std::vector<uint32_t> r;
-        return r;
-    }
+    // std::vector<uint32_t> uploadImages(std::vector<Image> images) {
+    //     std::vector<uint32_t> r;
+    //     return r;
+    // }
 
     uint32_t importNode(NodeWorld &nodeWorld, const tg3_model &model, int32_t nodeIndex, uint32_t parentId, uint32_t prevSiblingId, std::vector<uint32_t> &meshIds) {
         const tg3_node &tg3Node = model.nodes[nodeIndex];
@@ -133,7 +133,7 @@ namespace SceneLoader {
 
         // iterate through child nodes
         uint32_t lastChildId = 0;
-        for (int i = 0; i < tg3Node.children_count; ++i) {
+        for (uint32_t i = 0; i < tg3Node.children_count; ++i) {
             int32_t childIndex = tg3Node.children[i];
             lastChildId = importNode(nodeWorld, model, childIndex, nodeId, lastChildId, meshIds);
 
@@ -189,7 +189,7 @@ namespace SceneLoader {
 
         std::vector<std::pair<Node *, glm::mat4>> m_nodeRenderStack;
         // iterate over the scene's roots nodes, attach to existing root node (if present)
-        for (int i = 0; i < scene->nodes_count; i++) {
+        for (uint32_t i = 0; i < scene->nodes_count; i++) {
             uint32_t nodeId = importNode(sceneObjs.nodeWorld, model, scene->nodes[i], 0, sceneObjs.nodeWorld.lastRootNodeId, meshIds);
             if (!sceneObjs.nodeWorld.rootNodeId) { // first root node
                 sceneObjs.nodeWorld.rootNodeId = nodeId;

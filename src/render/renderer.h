@@ -15,6 +15,7 @@
 #include "scene/nodeWorld.h"
 #include "scene/textureStorage.h"
 #include "vk/commandContext.h"
+#include "vk/descSet.h"
 #include "vk/device.h"
 #include "render/mainRenderSystem.h"
 #include "shaderManager.h"
@@ -44,6 +45,9 @@ struct FrameResources {
     VkSampler geometrySampler = VK_NULL_HANDLE;
     GPUImage depthImage;
     DescriptorSets ds;
+    
+    GPUBuffer cameraBuffer;
+    DescSet cameraSet;
 
     GPUBuffer indirectDrawBuffer;
 	GPUBuffer renderItemBuffer;
@@ -75,7 +79,7 @@ private:
     uint64_t nextSignalValue = MaxFramesInFlight + 1;
     uint64_t frameIndex = 0;
 
-    MainRenderContext ctx;
+    // MainRenderContext ctx;
     MainRenderSystem m_mainRenderSystem;
     ToneMapPass m_tonePass;
     ImGuiPass m_guiPass;

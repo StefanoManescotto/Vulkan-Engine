@@ -1,7 +1,3 @@
-//
-// Created by stefano on 28/07/26.
-//
-
 #pragma once
 
 #include "vk/GPUImage.h"
@@ -16,7 +12,6 @@ struct ToneMapContext {
 
     GPUImage* colorImage = nullptr;
     GPUImage* sceneImage = nullptr;
-    // VkSampler sceneSampler = VK_NULL_HANDLE;
     DescriptorSets* ds = nullptr;
 };
 
@@ -30,6 +25,5 @@ public:
 private:
     VkDevice m_device;
     uint32_t m_pipelineIndex = UINT32_MAX;
-    // DescriptorSets m_ds;
     VkSampler sceneSampler;
 };

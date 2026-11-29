@@ -88,6 +88,4 @@ private:
     bool m_isFulscreen = false;
 
     VkInstance vkInstance;
-
-    // std::unordered_map<uint8_t, bool> m_mouseButtons;
 };

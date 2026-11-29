@@ -7,7 +7,6 @@ void ImGuiPass::render(GuiPassCtx ctx){
         .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
         .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
         .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-        // .clearValue{clearColor}
     };
     VkRenderingInfo renderingInfo {
         .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
@@ -26,9 +25,9 @@ void ImGuiPass::render(GuiPassCtx ctx){
     {
         VkViewport viewport{
             .x = 0.0f,
-            .y = static_cast<float>(ctx.extent.height), // Start at bottom
+            .y = static_cast<float>(ctx.extent.height),
             .width = static_cast<float>(ctx.extent.width),
-            .height = -static_cast<float>(ctx.extent.height), // Negative height flips Y
+            .height = -static_cast<float>(ctx.extent.height),
             .minDepth = 0.0f,
             .maxDepth = 1.0f
         };

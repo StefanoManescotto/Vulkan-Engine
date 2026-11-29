@@ -22,7 +22,7 @@ struct PipelineKey {
 
     bool operator==(const PipelineKey& other) const {
         bool shaderEqual = false;
-        for(Shader s : shaders){ // TODO: change this
+        for(Shader s : shaders){ // HACK: this doesn't work
             for(Shader s2 : other.shaders){
                 shaderEqual |= (s2 == s);
             }
@@ -47,8 +47,6 @@ struct PipelineKeyHash {
         for(Shader s : key.shaders){
             hash_combine(std::hash<uint64_t>{}(reinterpret_cast<uint64_t>(s.module)));
         }
-        // hash_combine(std::hash<uint64_t>{}(reinterpret_cast<uint64_t>(key.vertShader)));
-        // hash_combine(std::hash<uint64_t>{}(reinterpret_cast<uint64_t>(key.fragShader)));
 
         hash_combine(std::hash<int>{}(static_cast<int>(key.colorAttachmentFormat)));
         hash_combine(std::hash<int>{}(static_cast<int>(key.depthAttachmentFormat)));
@@ -82,7 +80,6 @@ struct PipelineConfig {
     VkPushConstantRange pushConstantRange{};
     VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
 
-
     // Pipeline layout & RenderPass references
     VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
     VkRenderPass renderPass = VK_NULL_HANDLE;
@@ -98,8 +95,6 @@ public:
     Pipeline& getPipeline(int index) { return m_pipelines.at(index); }
     void destroyPipelines();
 
-
-    
     static void constexpr getDefaultConfigs(PipelineConfig& configInfo) {
         // --- Input Assembly ---
         configInfo.inputAssemblyInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;

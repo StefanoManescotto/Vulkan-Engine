@@ -40,12 +40,11 @@ namespace gpuBuffer {
         return gpuBuffer;
     }
 
-    void mapCopyBufferData(VmaAllocator allocator, const GPUBuffer &buffer, size_t bufferOffset, void*  data, size_t byteSize) {
+    void mapCopyBufferData(VmaAllocator allocator, const GPUBuffer& buffer, size_t bufferOffset, const void* data, size_t byteSize) {
         // map and write buffer data
         void *buffPtr = nullptr;
         if (vmaMapMemory(allocator, buffer.allocation, &buffPtr) != VK_SUCCESS) {
             throw std::runtime_error("Unable to map buffer memory");
-            return;
         }
         std::memcpy(static_cast<char *>(buffPtr) + bufferOffset, data, byteSize);
         vmaUnmapMemory(allocator, buffer.allocation);

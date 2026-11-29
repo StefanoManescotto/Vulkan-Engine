@@ -16,12 +16,14 @@ vec3 ACESFilm(vec3 x) {
 }
 
 void main() {
+    const float gamma = 1.2f;
     vec2 uv = vec2(vUV.x, 1.0 - vUV.y);
     // vec2 uv = vUV;
-    vec3 color = texture(uSceneColor, uv).rgb;
+    vec3 hdrColors = texture(uSceneColor, uv).rgb;
     // color = color / (1 + color);
-    color = ACESFilm(color);
-    outColor = vec4(color.x, color.y, color.z, 1.0); // passthrough
+    vec3 mappedColors = ACESFilm(hdrColors);
+    mappedColors = pow(mappedColors, vec3(1.0/gamma));
+    outColor = vec4(mappedColors.xyz, 1.0); // passthrough
     // if (ivec2(gl_FragCoord.xy) == ivec2(400, 300)) {
     //     debugPrintfEXT("uv = %v2f, color = %v3f", uv, color);
     // }

@@ -4,7 +4,6 @@
 
 #include "render/mainRenderSystem.h"
 #include "render/renderer.h"
-#include "scene/imGuiManager.h"
 #include "vk/GPUImageSystem.h"
 
 #include <algorithm>
@@ -28,7 +27,7 @@ struct FrameConstant {
 
 void MainRenderSystem::render(MainRenderContext &ctx){}
 
-void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorage,  PipelineManager& pManager, ImGuiManager& guiManager) {
+void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorage,  PipelineManager& pManager) {
     std::vector<DrawItem> drawItems;
     Scene& scene = *ctx.scene;
 // Push root nodes to render stack
@@ -44,7 +43,7 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
         nodeId = node.nextSiblingId;
     }
     m_lastDrawsCount = 0;
-    // uint32_t drawIndex = 0;
+
     while(!m_nodeRenderStack.empty()) {
         auto [node, parentTransform] = m_nodeRenderStack.back();
         m_nodeRenderStack.pop_back();
@@ -107,10 +106,10 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
             VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
 
     VkClearValue clearColor { .color = {
-        0.12f,  // red
+        {0.12f,  // red
         0.12f,  // green
         0.55f,  // blue
-        1.0f   // alpha
+        1.0f}   // alpha
     }};
 
     VkRenderingAttachmentInfo colorAttachInfo {
@@ -172,7 +171,7 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
         GPUBuffer &idxBuffer = ctx.buffers->buffers[ctx.buffers->indexBufferId - 1];
         vkCmdBindIndexBuffer(ctx.cmd, idxBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
 
-        int i = 0;
+        size_t i = 0;
         uint32_t currentPipelineId = -1;
         Pipeline* currentPipeline;
         while(i < drawItems.size()){
@@ -188,6 +187,8 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
 
             vkCmdBindDescriptorSets(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->pipelineLayout, 0, 1,
                                         &texStorage.globalDescSet, 0, nullptr);
+            ctx.cameraSet->bind(ctx.cmd,  VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->pipelineLayout, 1);
+
             vkCmdPushConstants(ctx.cmd, pManager.getPipeline(currentPipelineId).pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 
                 0, sizeof(FrameConstants), &frameConsts);
 

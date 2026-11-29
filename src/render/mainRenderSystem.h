@@ -4,13 +4,12 @@
 
 #pragma once
 
-// #include "render/frameLayout.h"
-// #include "render/renderer.h"
 #include "render/renderSystem.h"
 #include "scene/imGuiManager.h"
 #include "scene/scene.h"
 #include "scene/textureStorage.h"
 #include "vk/GPUImage.h"
+#include "vk/descSet.h"
 #include "vk/gpuBuffer.h"
 #include "vk/pipelineManager.h"
 
@@ -38,15 +37,14 @@ struct MainRenderContext {
     GPUImage* colorImage;
     GPUImage* depthImage;
 
-    // VkShaderModule vertexShader;
-    // VkShaderModule fragmentShader;
-
-    VkDrawIndexedIndirectCommand *indirectDrawPtr = nullptr;
-	RenderItem *renderItemPtr = nullptr;
+    VkDrawIndexedIndirectCommand* indirectDrawPtr = nullptr;
+	RenderItem* renderItemPtr = nullptr;
 
     GPUBufferVec* buffers;
     GPUBuffer* renderItemBuffer;
     GPUBuffer* indirectDrawBuffer;
+
+    DescSet* cameraSet;
 };
 
 struct MainPipelineContext : PipelineContext {
@@ -61,7 +59,7 @@ struct MainPipelineContext : PipelineContext {
 class MainRenderSystem : RenderSystem<MainRenderContext, MainPipelineContext> {
 public:
     void render(MainRenderContext &ctx) override;
-    void render2(MainRenderContext &ctx, TextureStorage &texStorage, PipelineManager& pManager, ImGuiManager& guiManager);
+    void render2(MainRenderContext &ctx, TextureStorage &texStorage, PipelineManager& pManager);
 
     void destroyRenderSystem() override;
     uint32_t getDrawsCount() { return m_lastDrawsCount/3; }

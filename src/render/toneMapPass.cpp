@@ -54,18 +54,18 @@ void ToneMapPass::render(PipelineManager& pManager, ToneMapContext& ctx) {
         VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
     VkClearValue clearColor { .color = {
-        0.52f,  // red
+        {0.52f,  // red
         0.12f,  // green
         0.55f,  // blue
-        1.0f   // alpha
+        1.0f}   // alpha
     }};
 
     VkRenderingAttachmentInfo colorAttachInfo {
         .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
         .imageView = ctx.colorImage->imageView,
         .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, // clear the image
-        .storeOp = VK_ATTACHMENT_STORE_OP_STORE, // keep data for presentation
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
         .clearValue{clearColor}
     };
 
@@ -85,9 +85,9 @@ void ToneMapPass::render(PipelineManager& pManager, ToneMapContext& ctx) {
     {
         VkViewport viewport{
             .x = 0.0f,
-            .y = static_cast<float>(ctx.extent.height), // Start at bottom
+            .y = static_cast<float>(ctx.extent.height),
             .width = static_cast<float>(ctx.extent.width),
-            .height = -static_cast<float>(ctx.extent.height), // Negative height flips Y
+            .height = -static_cast<float>(ctx.extent.height),
             .minDepth = 0.0f,
             .maxDepth = 1.0f
         };

@@ -4,16 +4,20 @@
 
 #include "render/renderer.h"
 
+#include <glm/gtc/type_ptr.hpp>
 #include <imgui/imgui_internal.h>
 #include <stdexcept>
 #include <vulkan/vulkan_core.h>
 
+#include "render/mainRenderSystem.h"
 #include "render/toneMapPass.h"
+#include "scene/camera.h"
 #include "scene/imGuiManager.h"
 #include "scene/textureSystem.h"
 #include "vk/GPUImage.h"
 #include "vk/VulkanContext.h"
 #include "vk/commandContext.h"
+#include "vk/descriptorSetBuilder.h"
 #include "vk/device.h"
 #include "scene/scene.h"
 #include "vk/gpuBuffer.h"
@@ -35,7 +39,7 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
 
     initImages();
 
-    FrameResources res = m_frameResources[0];
+    FrameResources& res = m_frameResources[0];
     if (!m_device->supportSwapchainFormat(config.imageFormat)) {
         throw std::runtime_error("Requested swapchain format is not supported by the surface");
     }
@@ -67,7 +71,7 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
         .size = sizeof(FrameConstants)
     };
 
-    std::array<VkDescriptorSetLayout, 1> dsLayouts{ m_texStorage.globalDSLayout };
+    std::array<VkDescriptorSetLayout, 2> dsLayouts{ m_texStorage.globalDSLayout, res.cameraSet.getLayout()};
     VkPipelineLayoutCreateInfo pipelineLayoutInfo = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
         .setLayoutCount = dsLayouts.size(),
@@ -223,15 +227,11 @@ void Renderer::endFrame() {
 }
 
 void Renderer::renderFrame(const Window* window, Scene &scene, GPUBufferVec &buffers, ImGuiManager& guiManager) {
-    // Check if we need to recreate the swapchain
     if (!beginFrame(window)) {
         return;
     }
-    // guiManager.beginFrame(scene, m_mainRenderSystem.getDrawsCount());
-    ctx.scene = &scene;
-    ctx.buffers = &buffers;
-    ctx.renderItemBuffer = &currentFrameRes.renderItemBuffer;
-    ctx.indirectDrawBuffer = &currentFrameRes.indirectDrawBuffer;
+    gpuBuffer::mapCopyBufferData(*m_allocator, currentFrameRes.cameraBuffer, 0, 
+        glm::value_ptr(scene.camera.transform.getPosition()), sizeof(glm::vec3));
 
     VkCommandBufferBeginInfo cmdBeginInfo {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -239,14 +239,25 @@ void Renderer::renderFrame(const Window* window, Scene &scene, GPUBufferVec &buf
     };
     vkBeginCommandBuffer(currentFrameRes.commandBuffer, &cmdBeginInfo);
 
-    ctx.cmd = currentFrameRes.commandBuffer;
-    ctx.extent = swapchain.getSwapchainExtent();
-    ctx.colorImage = &currentFrameRes.geometryImage;
-    ctx.depthImage = &currentFrameRes.depthImage;
-    ctx.indirectDrawPtr = currentFrameRes.indirectDrawPtr;
-    ctx.renderItemPtr = currentFrameRes.renderItemPtr;
-    
-    m_mainRenderSystem.render2(ctx, m_texStorage, m_pipelineManager, guiManager);
+    MainRenderContext mainRenderCtx {
+        .cmd = currentFrameRes.commandBuffer,
+        .extent = swapchain.getSwapchainExtent(),
+        
+        .scene = &scene,
+
+        .colorImage = &currentFrameRes.geometryImage,
+        .depthImage = &currentFrameRes.depthImage,
+
+        .indirectDrawPtr = currentFrameRes.indirectDrawPtr,
+        .renderItemPtr = currentFrameRes.renderItemPtr,
+
+        .buffers = &buffers,
+        .renderItemBuffer = &currentFrameRes.renderItemBuffer,
+        .indirectDrawBuffer = &currentFrameRes.indirectDrawBuffer,
+
+        .cameraSet = &currentFrameRes.cameraSet,
+    };
+    m_mainRenderSystem.render2(mainRenderCtx, m_texStorage, m_pipelineManager);
 
     ToneMapContext toneContext {
         .cmd = currentFrameRes.commandBuffer,
@@ -314,7 +325,7 @@ void Renderer::renderFrame(const Window* window, Scene &scene, GPUBufferVec &buf
     vkCmdPipelineBarrier2(currentFrameRes.commandBuffer, &presentDepInfo);
 
     VkExtent2D extent = swapchain.getSwapchainExtent();
-    GPUImageSystem::copyImageToImage(ctx.cmd, currentFrameRes.colorImage.image, swapchain.getSwapchainImage(currentFrameRes.imageIndex),
+    GPUImageSystem::copyImageToImage(currentFrameRes.commandBuffer, currentFrameRes.colorImage.image, swapchain.getSwapchainImage(currentFrameRes.imageIndex),
                             extent, extent);
 
     VkImageMemoryBarrier2 presentBarrier = {
@@ -398,6 +409,17 @@ void Renderer::createSyncResources() {
             .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
         };
         res.ds.createDescriptorSetsImages(m_device->handle(), 1, dsConfigs);
+
+
+        DescriptorSetBuilder dsBuilder {m_device->handle()};
+        dsBuilder.addBinding(0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, 
+            VK_SHADER_STAGE_FRAGMENT_BIT, VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT);
+        dsBuilder.build(res.cameraSet);
+        
+
+        res.cameraBuffer = gpuBuffer::createBuffer({.device = m_device->handle(), .allocator = *m_allocator}, 
+            sizeof(glm::vec3), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_AUTO, true);
+        res.cameraSet.updateUniformDescriptors(0, res.cameraBuffer.buffer, sizeof(glm::vec3), 0);
     }
 }
 
@@ -437,6 +459,7 @@ void Renderer::destroyRenderer() {
 
         vkDestroySampler(m_device->handle(), res.geometrySampler, nullptr);
         res.ds.destroyDescriptors();
+        res.cameraSet.destroyDescriptors();
 
         vmaUnmapMemory(*m_allocator, res.indirectDrawBuffer.allocation);
         vmaDestroyBuffer(*m_allocator, res.indirectDrawBuffer.buffer, res.indirectDrawBuffer.allocation);
