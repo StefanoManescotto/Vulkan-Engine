@@ -19,7 +19,7 @@ public:
     void destroyDescriptors();
 
     VkDescriptorSet& getDescriptorSet(){ return m_descSets; }
-    VkDescriptorSetLayout& getDescLayout(const uint32_t index) { return m_descLayout; }
+    VkDescriptorSetLayout& getDescLayout() { return m_descLayout; }
 
 private:
     VkDevice m_device;

@@ -71,7 +71,7 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
         .size = sizeof(FrameConstants)
     };
 
-    std::array<VkDescriptorSetLayout, 2> dsLayouts{ m_texStorage.globalDSLayout, res.cameraSet.getLayout()};
+    std::array<VkDescriptorSetLayout, 2> dsLayouts{m_texStorage.globalDSLayout, res.cameraSet.getLayout()};
     VkPipelineLayoutCreateInfo pipelineLayoutInfo = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
         .setLayoutCount = dsLayouts.size(),
@@ -82,7 +82,7 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
     VK_CHECK( vkCreatePipelineLayout(device->handle(), &pipelineLayoutInfo, nullptr, &m_frameLayout.defaultPipelineLayout) );
 
 
-    m_tonePass.init(m_device, m_shaderManager, m_pipelineManager, m_frameResources[0].ds.getDescLayout(0));
+    m_tonePass.init(m_device, m_shaderManager, m_pipelineManager, m_frameResources[0].ds.getDescLayout());
 }
 
 void Renderer::initImages() {
@@ -106,7 +106,7 @@ bool Renderer::createIndirectDrawBuffers(size_t maxNodes) {
         indirectBuffByteSize, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, VMA_MEMORY_USAGE_AUTO, true);
 
 		// map indirect draw buffer
-		void *indBuffPtr = nullptr;
+		void* indBuffPtr = nullptr;
 		VK_CHECK( vmaMapMemory(*m_allocator, res.indirectDrawBuffer.allocation, &indBuffPtr) );
 		res.indirectDrawPtr = reinterpret_cast<VkDrawIndexedIndirectCommand *>(indBuffPtr);
 
@@ -116,7 +116,7 @@ bool Renderer::createIndirectDrawBuffers(size_t maxNodes) {
         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_AUTO, true);
 
 		// map indirect draw buffer
-		void *riBuffPtr = nullptr;
+		void* riBuffPtr = nullptr;
 		VK_CHECK( vmaMapMemory(*m_allocator, res.renderItemBuffer.allocation, &riBuffPtr) );
 		res.renderItemPtr = reinterpret_cast<RenderItem *>(riBuffPtr);
 	}
@@ -427,20 +427,28 @@ void Renderer::recreateSwapchain() {
     requireSwapchainRecreate = true;
 }
 
-void Renderer::destroyRenderer() {
-    // wait in case resources are in use
+void Renderer::clearTextureStorage() {
     vkDeviceWaitIdle(m_device->handle());
-
     VulkanCtx ctx = {.device = m_device->handle(), .allocator = *m_allocator};
 
-    vkDestroyDescriptorPool(m_device->handle(), m_texStorage.descPool, nullptr);
-    vkDestroyDescriptorSetLayout(m_device->handle(), m_texStorage.globalDSLayout, nullptr);
     for(GPUImage& g : m_texStorage.gpuImages){
         GPUImageSystem::destroyImage(ctx, g);
     }
     for(VkSampler& s : m_texStorage.samplers){
         vkDestroySampler(m_device->handle(), s, nullptr);
     }
+    m_texStorage.gpuImages.clear();
+    m_texStorage.samplers.clear();
+}
+
+void Renderer::destroyRenderer() {
+    vkDeviceWaitIdle(m_device->handle());
+
+    VulkanCtx ctx = {.device = m_device->handle(), .allocator = *m_allocator};
+
+    vkDestroyDescriptorPool(m_device->handle(), m_texStorage.descPool, nullptr);
+    vkDestroyDescriptorSetLayout(m_device->handle(), m_texStorage.globalDSLayout, nullptr);
+    clearTextureStorage();
 
     cmdContext.destroy();
 
@@ -449,7 +457,7 @@ void Renderer::destroyRenderer() {
         vkDestroySemaphore(m_device->handle(), timelineSemaphore, nullptr);
     }
 
-    for (auto &res : m_frameResources) {
+    for (auto& res : m_frameResources) {
         vkDestroySemaphore(m_device->handle(), res.imageAcquiredSemaphore, nullptr);
         vkDestroyCommandPool(m_device->handle(), res.commandPool, nullptr); // destroys buffers implicitly
 
@@ -460,6 +468,8 @@ void Renderer::destroyRenderer() {
         vkDestroySampler(m_device->handle(), res.geometrySampler, nullptr);
         res.ds.destroyDescriptors();
         res.cameraSet.destroyDescriptors();
+
+        vmaDestroyBuffer(*m_allocator, res.cameraBuffer.buffer, res.cameraBuffer.allocation);
 
         vmaUnmapMemory(*m_allocator, res.indirectDrawBuffer.allocation);
         vmaDestroyBuffer(*m_allocator, res.indirectDrawBuffer.buffer, res.indirectDrawBuffer.allocation);
@@ -479,7 +489,7 @@ void Renderer::destroyRenderer() {
 
 void Renderer::destroySyncResourcesImages() {
     VulkanCtx ctx = {.device = m_device->handle(), .allocator = *m_allocator};
-    for (auto &res : m_frameResources) {
+    for (auto& res : m_frameResources) {
         GPUImageSystem::destroyImage(ctx, res.colorImage);
         GPUImageSystem::destroyImage(ctx, res.depthImage);
         GPUImageSystem::destroyImage(ctx, res.geometryImage);

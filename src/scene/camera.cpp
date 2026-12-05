@@ -11,6 +11,7 @@ Camera::Camera() {
     transform.translate(glm::vec3(0.0f, 0.0f, 3.0f));
 }
 
+//TODO: move to camera controller (?)
 void Camera::moveCamera(const CameraMovement movementType, float deltaTime) {
     const float frameCameraSpeed = cameraSpeed * deltaTime;
     if (movementType == FORWARD)

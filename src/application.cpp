@@ -1,5 +1,6 @@
 #include "application.h"
 #include "render/renderer.h"
+#include "scene/scene.h"
 #include "scene/sceneLoader.h"
 #include "vk/VulkanContext.h"
 #include "vk/gpuBuffer.h"
@@ -25,11 +26,24 @@ void Application::manageInputs() {
 
     // Far plane
     // if(window.isKeyDown(SDL_SCANCODE_UP)){
-    //     m_scene.camera.farPlane++;
+    //     // m_scene.camera.farPlane++;
     // }
     // if(window.isKeyDown(SDL_SCANCODE_DOWN)){
-    //     m_scene.camera.farPlane--;
+    //     // m_scene.camera.farPlane--;
     // }
+
+    if(m_uiActions.reqReload){
+        SceneLoader::clearScene(m_renderer);
+
+        VulkanCtx vkCtx = {.device = m_device.handle(), .allocator = m_allocator};
+        m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
+        std::string(SCENES_DIR) + m_uiActions.reload + "/scene.gltf", gpuBuffers);
+        m_uiActions.reqReload = false;
+
+        m_guiManager.clearSelection();
+
+        fmt::print("number of gpuimages: {}\n", m_renderer.getTextureStorage().gpuImages.size());
+    }
 
     if(window.isKeyPressed(SDL_SCANCODE_F)) {
         window.setFullscreen(!window.isFulscreen());
@@ -61,7 +75,7 @@ void Application::initialize() {
         .swapchain = m_renderer.getSwapchain()
     };
 
-    m_guiManager.init(window.handle(), vkCore);
+    m_guiManager.init(window.handle(), vkCore, m_uiActions);
 
     m_lastFrameTime = std::chrono::high_resolution_clock::now();
 }
@@ -83,10 +97,10 @@ void Application::initializeVulkan() {
     
     // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
     //     std::string(SCENES_DIR) + "sea_keep/scene.gltf", gpuBuffers);
-    // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-    //     std::string(SCENES_DIR) + "mario_kart/scene.gltf", gpuBuffers);
     m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-        std::string(SCENES_DIR) + "damagedHelmet/scene.gltf", gpuBuffers);
+        std::string(SCENES_DIR) + "mario_kart/scene.gltf", gpuBuffers);
+    // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
+    //     std::string(SCENES_DIR) + "damagedHelmet/scene.gltf", gpuBuffers);
     // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
     //     std::string(SCENES_DIR) + "cube/scene.gltf", gpuBuffers);
 }

@@ -54,17 +54,17 @@ struct Frustum {
             plane.normalize();
         }
 
-        for (int i = 0; i < 6; ++i) {
-            const Plane& p = planes[i];
+        // for (int i = 0; i < 6; ++i) {
+        //     const Plane& p = planes[i];
 
-            // fmt::print(
-            //     "Plane {}: normal=({}, {}, {}), distance={}, length={}\n",
-            //     i,
-            //     p.normal.x, p.normal.y, p.normal.z,
-            //     p.distance,
-            //     glm::length(p.normal)
-            // );
-        }
+        //     // fmt::print(
+        //     //     "Plane {}: normal=({}, {}, {}), distance={}, length={}\n",
+        //     //     i,
+        //     //     p.normal.x, p.normal.y, p.normal.z,
+        //     //     p.distance,
+        //     //     glm::length(p.normal)
+        //     // );
+        // }
     }
 };
 
@@ -97,7 +97,7 @@ public:
     Frustum getFrustum() { return m_frustum; }
 
 private:
-    float cameraSpeed = 2.5f;
+    float cameraSpeed = 7.5f;
     float sensitivity = .01f;
     Frustum m_frustum;
 

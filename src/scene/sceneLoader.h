@@ -13,5 +13,6 @@
 #include "vk/gpuBuffer.h"
 
 namespace SceneLoader {
-    Scene loadScene(VulkanCtx& ctx, Renderer& renderer, std::filesystem::path path, GPUBufferVec &GPUBuffers);
+    Scene loadScene(VulkanCtx& ctx, Renderer& renderer, std::filesystem::path path, GPUBufferVec& GPUBuffers);
+    void clearScene(Renderer& renderer);
 }

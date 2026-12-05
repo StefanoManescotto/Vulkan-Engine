@@ -1,7 +1,7 @@
 #include "application.h"
 #include <fmt/printf.h>
 
-int main(int argc, char *argv[]) {
+int main() {
 	try {
 		Application app;
 		app.initialize();

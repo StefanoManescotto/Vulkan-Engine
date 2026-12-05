@@ -20,7 +20,7 @@ struct BoundingBox {
             if (plane.normal.x >= 0) pVertex.x = this->max.x;
             if (plane.normal.y >= 0) pVertex.y = this->max.y;
             if (plane.normal.z >= 0) pVertex.z = this->max.z;
-            float distance = plane.getDistance(pVertex);
+            // float distance = plane.getDistance(pVertex);
             // fmt::print(
             // "normal=({}, {}, {}), d={}, distance={}\n",
             //     plane.normal.x,

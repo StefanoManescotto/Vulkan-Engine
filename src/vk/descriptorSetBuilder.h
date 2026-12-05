@@ -1,6 +1,5 @@
 #pragma once
 
-// #include "vk/descSet.h"
 #include "volk.h"
 #include <vector>
 
@@ -20,6 +19,4 @@ private:
 
     std::vector<VkDescriptorSetLayoutBinding> bindings;
     std::vector<VkDescriptorBindingFlags> flags;
-
-    friend DescSet;
 };

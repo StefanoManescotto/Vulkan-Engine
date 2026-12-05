@@ -6,8 +6,6 @@
 #include <stdexcept>
 #include <vulkan/vulkan_core.h>
 
-// #include "utils.h"
-
 namespace gpuBuffer {
     GPUBuffer createBuffer(VulkanCtx ctx, uint64_t size, VkBufferUsageFlags bufferUsageFlag, VmaMemoryUsage memoryUsage, bool mappable) {
         GPUBuffer gpuBuffer;

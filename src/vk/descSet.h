@@ -7,7 +7,7 @@
 
 class DescSet {
 public:
-    void updateUniformDescriptors(const uint32_t binding, const VkBuffer buffer, size_t range, uint32_t offset, const uint32_t elemNumber=1);
+    void updateUniformDescriptors(const uint32_t binding, const VkBuffer buffer, const size_t range, const uint32_t offset, const uint32_t elemNumber=1);
     void updateTextureDescriptors(const uint32_t binding, const GPUImage* gpuImages, const VkSampler* samplers, const size_t imageCount);
     void destroyDescriptors();
 

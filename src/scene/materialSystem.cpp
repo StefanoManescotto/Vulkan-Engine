@@ -11,7 +11,7 @@ namespace MaterialSystem {
         std::vector<Material> &materials, std::vector<GPUMaterial> &gpuMat, Renderer& renderer) {
             
         std::vector<uint32_t> materialIds(model.materials_count);
-        for (int i = 0; i < model.materials_count; ++i) {
+        for (uint32_t i = 0; i < model.materials_count; ++i) {
             const tg3_material *tg3mat = &model.materials[i];
             gpuMat.push_back( GPUMaterial {
                     .baseColor = glm::vec4(
@@ -21,7 +21,12 @@ namespace MaterialSystem {
                         tg3mat->pbr_metallic_roughness.base_color_factor[3]),
                     .textureIndex = tg3mat->pbr_metallic_roughness.base_color_texture.index != -1
                         ? textureIds[tg3mat->pbr_metallic_roughness.base_color_texture.index] - 1
-                        : 0
+                        : 0, // fallback white texture
+                    .metRoughTexIndex = tg3mat->pbr_metallic_roughness.metallic_roughness_texture.index != -1
+                        ? textureIds[tg3mat->pbr_metallic_roughness.metallic_roughness_texture.index] - 1
+                        : 0,
+                    .metallicFactor = static_cast<float>(tg3mat->pbr_metallic_roughness.metallic_factor),
+                    .roughnessFactor = static_cast<float>(tg3mat->pbr_metallic_roughness.roughness_factor)
                 });
             materialIds[i] = gpuMat.size();
             
@@ -35,7 +40,7 @@ namespace MaterialSystem {
                 .depthAttachmentFormat = VK_FORMAT_D32_SFLOAT,
                 .pLayout = renderer.getFrameLayout().defaultPipelineLayout,
 
-                .enableBlending = false,
+                .enableBlending = true,
                 .enableDepthTest = true
             };
             uint32_t pIndex = renderer.getPipelineManager().getOrCreatePipeline(key);

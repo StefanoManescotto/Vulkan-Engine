@@ -74,7 +74,19 @@ namespace SceneLoader {
         });
     }
 
-    std::vector<Image> loadImages(tg3_model model, std::filesystem::path path) {
+    void setImagesRoles(const tg3_model& model, std::vector<Image>& imgs){
+        for (uint32_t i = 0; i < model.materials_count; i++){
+            tg3_material mat = model.materials[i];
+            if(int32_t mrIndex = mat.pbr_metallic_roughness.base_color_texture.index >= 0) {
+                imgs[mrIndex].role = ImageRole::SRGB;
+            }
+            if(int32_t mrIndex = mat.pbr_metallic_roughness.metallic_roughness_texture.index >= 0) {
+                imgs[mrIndex].role = ImageRole::LINEAR;
+            }
+        }
+    }
+
+    std::vector<Image> loadImages(tg3_model& model, std::filesystem::path path) {
         std::vector<Image> images(model.images_count);
         for (uint32_t i = 0; i < model.images_count; i++) {
             Image &img = images[i];
@@ -85,19 +97,16 @@ namespace SceneLoader {
             img.data = stbi_load(imagePath.c_str(), &img.width, &img.height, &img.channels, STBI_rgb_alpha);
             if(!img.data) {
                 fmt::print("Failed to load image {}\n", imagePath.c_str());
-            } else { // TODO: validation error without this.
+            } else { // HACK: validation error without this.
                 img.channels = 4;
             }
         }
+        setImagesRoles(model, images);
+
         return images;
     }
 
-    // std::vector<uint32_t> uploadImages(std::vector<Image> images) {
-    //     std::vector<uint32_t> r;
-    //     return r;
-    // }
-
-    uint32_t importNode(NodeWorld &nodeWorld, const tg3_model &model, int32_t nodeIndex, uint32_t parentId, uint32_t prevSiblingId, std::vector<uint32_t> &meshIds) {
+    uint32_t importNode(NodeWorld &nodeWorld, const tg3_model& model, int32_t nodeIndex, uint32_t parentId, uint32_t prevSiblingId, std::vector<uint32_t>& meshIds) {
         const tg3_node &tg3Node = model.nodes[nodeIndex];
         
         std::string nodeName = (tg3Node.name.data && tg3Node.name.len > 0) ? std::string(tg3Node.name.data, tg3Node.name.len)
@@ -178,7 +187,6 @@ namespace SceneLoader {
         for (const Image img : images) {
             stbi_image_free(img.data);
         }
-
         
         std::vector<uint32_t> samplerIds = TextureSystem::loadSamplers(ctx.device, renderer.getTextureStorage(), model, sceneObjs.textures);
         std::vector<uint32_t> textureIds = TextureSystem::loadTextures(renderer.getTextureStorage().maxTextures, model, imageIds, samplerIds, sceneObjs.textures);
@@ -263,5 +271,9 @@ namespace SceneLoader {
         gpuBuffer::mapCopyBufferData(ctx.allocator, matBuffer, 0, scene.gpuMaterials.data(), matDataBytes);
 
         return scene;
+    }
+
+    void clearScene(Renderer& renderer){
+        renderer.clearTextureStorage();
     }
 }

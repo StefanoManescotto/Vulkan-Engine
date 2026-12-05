@@ -49,14 +49,15 @@ layout(buffer_reference, scalar) readonly buffer RenderItemPtr {
 };
 
 
-layout (location = 0) out vec3 outColor;
-layout (location = 1) out vec3 outNormal;
-layout (location = 2) out vec2 outUV;
-layout (location = 3) out flat uint outTextureIndex;
-layout (location = 4) out flat vec4 outMaterialBaseColor;
-layout (location = 5) out flat uint64_t materialPtr;
-layout (location = 6) out flat uint materialIndex;
-layout (location = 7) out vec3 vWorldPosition;
+// layout (location = 0) out vec3 outColor;
+// layout (location = 4) out flat vec4 outMaterialBaseColor;
+
+layout (location = 0) out vec3 outNormal;
+layout (location = 1) out vec2 outUV;
+// layout (location = 2) out flat uint outTextureIndex;
+layout (location = 3) out flat uint64_t materialPtr;
+layout (location = 4) out flat uint outMaterialIndex;
+layout (location = 5) out vec3 outWorldPosition;
 
 void main() {
     VertexPtr vBuffer = VertexPtr(frameConsts.vertexBufferAddress);
@@ -69,15 +70,15 @@ void main() {
     GPUMaterial material = matBuff.materials[ri.materialIndex];
 
     vec4 worldPos = ri.worldMatrix * vec4(v.position, 1.0);
-    vWorldPosition = worldPos.xyz;
+    outWorldPosition = worldPos.xyz;
 
     gl_Position = ri.wvp * vec4(v.position, 1.0);
-    outColor = v.color;
+    // outColor = v.color;
     outNormal = mat3x3(transpose(inverse(ri.worldMatrix))) * v.normal; 
     outUV = v.uv;
-    outTextureIndex = material.colorTextureIndex;
-    outMaterialBaseColor = material.baseColor;
+    // outTextureIndex = material.colorTextureIndex;
+    // outMaterialBaseColor = material.baseColor;
 
     materialPtr = uint64_t(matBuff);
-    materialIndex = ri.materialIndex;
+    outMaterialIndex = ri.materialIndex;
 }

@@ -11,6 +11,7 @@
 #include <tiny_gltf_v3.h>
 #include <vulkan/vulkan_core.h>
 
+#include "scene/image.h"
 #include "vk/GPUImage.h"
 #include "vk/commandContext.h"
 #include "textureStorage.h"
@@ -20,9 +21,10 @@
 #include "utils.h"
 
 namespace TextureSystem {
-    uint32_t createImage(const VulkanCtx &ctx, TextureStorage &texStorage, VkCommandBuffer cmd, const Image &img, GPUImage &gpuImage, GPUBuffer gpuBuffer) {
+    uint32_t createImage(const VulkanCtx& ctx, TextureStorage& texStorage, VkCommandBuffer cmd, const Image& img, GPUBuffer gpuBuffer) {
+        VkFormat imageFormat = (img.role == ImageRole::SRGB ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM);
         GPUImageConfig imageConfig {
-            .format = VK_FORMAT_B8G8R8A8_SRGB,
+            .format = imageFormat,
             .extent = {
                 .width = static_cast<uint32_t>(img.width),
                 .height = static_cast<uint32_t>(img.height)
@@ -58,21 +60,19 @@ namespace TextureSystem {
 
         GPUImageSystem::transitionLayout(texStorage.gpuImages.at(imgId), cmd, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
             VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        // });
+
         return imgId + 1;
     }
 
-    std::vector<uint32_t> loadGPUImages(VulkanCtx &ctx, CommandContext& cmdContext, TextureStorage &texStorage, std::vector<Image>& images) {
-
+    std::vector<uint32_t> loadGPUImages(VulkanCtx& ctx, CommandContext& cmdContext, TextureStorage& texStorage, std::vector<Image>& images) {
         std::vector<uint32_t> imgIds;
         std::vector<GPUBuffer> stagingBuffers;
         cmdContext.immediateSubmit([&](VkCommandBuffer cmd) {
-            for (int i = 0; i < images.size(); i++) {
+            for (size_t i = 0; i < images.size(); i++) {
                 Image img = images[i];
                 VkDeviceSize imageSize = img.width * img.height * img.channels;
 
                 GPUBuffer gpuBuffer {};
-
                 gpuBuffer = gpuBuffer::createBuffer(
                     ctx,
                     imageSize,
@@ -85,9 +85,8 @@ namespace TextureSystem {
                 vmaMapMemory(ctx.allocator, gpuBuffer.allocation, &data);
                 memcpy(data, img.data, imageSize);
                 vmaUnmapMemory(ctx.allocator, gpuBuffer.allocation);
-
-                GPUImage gpuImage {};
-                uint32_t newId = createImage(ctx, texStorage, cmd, img, gpuImage, gpuBuffer);
+                
+                uint32_t newId = createImage(ctx, texStorage, cmd, img, gpuBuffer);
                 imgIds.push_back(newId);
 
                 stagingBuffers.push_back(std::move(gpuBuffer));
@@ -101,9 +100,9 @@ namespace TextureSystem {
         return imgIds;
     }
 
-    std::vector<uint32_t> loadSamplers(VkDevice &device, TextureStorage &texStorage, const tg3_model &model, std::vector<Texture> &textures) {
+    std::vector<uint32_t> loadSamplers(VkDevice& device, TextureStorage& texStorage, const tg3_model& model, std::vector<Texture>& textures) {
 		std::vector<uint32_t> samplerIds(model.samplers_count);
-		for (int i = 0; i < model.samplers_count; i++) {
+		for (size_t i = 0; i < model.samplers_count; i++) {
 			const tg3_sampler &tg3Sampler = model.samplers[i];
 			static const std::unordered_map<int32_t, std::tuple<VkFilter, VkSamplerMipmapMode, float>> filterMap {
 				{ TG3_TEXTURE_FILTER_NEAREST, { VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_NEAREST, 0.25f } },
@@ -145,17 +144,17 @@ namespace TextureSystem {
 		return samplerIds;
 	}
 
-	std::vector<uint32_t> loadTextures(const size_t maxTextures, const tg3_model &model, const std::vector<uint32_t> &imageIds, const std::vector<uint32_t> &samplerIds, std::vector<Texture>& textures) {
+	std::vector<uint32_t> loadTextures(const size_t maxTextures, const tg3_model& model, const std::vector<uint32_t>& imageIds, const std::vector<uint32_t>& samplerIds, std::vector<Texture>& textures) {
         assert(textures.size() + model.textures_count <= maxTextures && "Exceeding max texture count");
         std::vector<uint32_t> textureIds(model.textures_count);
-        for (int i = 0; i < model.textures_count; i++) {
+        for (size_t i = 0; i < model.textures_count; i++) {
             const tg3_texture &tex = model.textures[i];
             textures.push_back(
                 Texture {
                     .imageId = imageIds[tex.source],
                     .samplerId = samplerIds[tex.sampler]
                 });
-            textureIds[i] = textures.size();
+            textureIds[i] = textures.size(); // TODO: change to textures.size()-1
         }
         return textureIds;
     }
@@ -185,7 +184,7 @@ namespace TextureSystem {
         vkUpdateDescriptorSets(device, 1, &descSetWrite, 0, nullptr);
     }
 
-    bool createDescriptorSets(const VkDevice &device, TextureStorage &texStorage) {
+    bool createDescriptorSets(const VkDevice& device, TextureStorage& texStorage) {
         std::array<VkDescriptorPoolSize, 1> poolSizes {
             VkDescriptorPoolSize {
                 .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,

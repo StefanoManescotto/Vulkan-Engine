@@ -7,6 +7,7 @@
 // #include "scene/nodeWorld.h"
 #include "scene/cameraController.h"
 #include "scene/imGuiManager.h"
+#include "scene/uiActions.h"
 #include "vk/swapchain.h"
 #include "vk/device.h"
 #include "window.h"
@@ -34,11 +35,10 @@ private:
     constexpr static uint32_t MaxFramesInFlight{2};
 
     Window window;
-    uint32_t width = 1280;
-    uint32_t height = 720;
     bool running = false;
     Scene m_scene;
     ImGuiManager m_guiManager;
+    UIActions m_uiActions;
     CameraController m_cameraController;
 
     std::chrono::high_resolution_clock::time_point m_lastFrameTime;

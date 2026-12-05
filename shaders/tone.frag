@@ -24,11 +24,4 @@ void main() {
     vec3 mappedColors = ACESFilm(hdrColors);
     mappedColors = pow(mappedColors, vec3(1.0/gamma));
     outColor = vec4(mappedColors.xyz, 1.0); // passthrough
-    // if (ivec2(gl_FragCoord.xy) == ivec2(400, 300)) {
-    //     debugPrintfEXT("uv = %v2f, color = %v3f", uv, color);
-    // }
-
-
-    // outColor = vec4(texelFetch(uSceneColor, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);
-    // texelFetch(uSceneColor, ivec2(gl_FragCoord.xy), 0);
 }

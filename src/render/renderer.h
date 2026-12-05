@@ -73,6 +73,8 @@ public:
     Swapchain& getSwapchain() { return swapchain; }
     void recreateSwapchain();
 
+    void clearTextureStorage();
+
     void destroyRenderer();
 private:
     constexpr static uint32_t MaxFramesInFlight { 2 };

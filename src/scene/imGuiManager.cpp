@@ -10,8 +10,33 @@
 #include <vulkan/vulkan_core.h>
 #include <fmt/printf.h>
 
-void ImGuiManager::init(SDL_Window* window, VulkanCore& vkCore){
+#include <filesystem>
+#include <iostream>
+
+namespace fs = std::filesystem;
+
+bool ImGuiManager::getScenesName() {
+    const fs::path target_dir = std::string(SCENES_DIR);
+
+    std::error_code ec;
+    if (!fs::exists(target_dir, ec) || !fs::is_directory(target_dir, ec)) {
+        std::cerr << "Invalid directory.\n";
+        return false;
+    }
+
+    for (const auto& entry : fs::directory_iterator(target_dir, ec)) {
+        if (entry.is_directory(ec)) {
+            m_scenes.push_back(entry.path().filename().string());
+        }
+    }
+
+    return true;
+}
+
+void ImGuiManager::init(SDL_Window* window, VulkanCore& vkCore, UIActions& uiActions){
     m_device = vkCore.device.handle();
+    m_uiActions = &uiActions;
+
     createDescriptorPool(vkCore.device.handle());
     
     IMGUI_CHECKVERSION();
@@ -55,6 +80,8 @@ void ImGuiManager::init(SDL_Window* window, VulkanCore& vkCore){
         return vkGetInstanceProcAddr(instance, function_name);
     }, &vkCore.instance);
     ImGui_ImplVulkan_Init(&init_info);
+
+    getScenesName();
 }
 
 void ImGuiManager::createDescriptorPool(VkDevice device){
@@ -133,13 +160,27 @@ void ImGuiManager::beginFrame(Scene& scene, uint32_t drawsCount){
             Node rootNode = nodeWorld.getNode(nodeId);
             nodeId = rootNode.nextSiblingId;
         }
-        manageInput(nodeWorld);
+        manageInput();
+    }
+
+    if (ImGui::CollapsingHeader("Scenes", ImGuiTreeNodeFlags_DefaultOpen)){
+        // int i = 0;
+        for (std::string& s : m_scenes){
+            ImGui::PushID(s.c_str());
+
+            ImGui::Text("%s", s.c_str());
+            ImGui::SameLine();
+            if (ImGui::Button("load")) {
+                m_uiActions->requestReload(s);
+            }
+            ImGui::PopID();
+        }
     }
 
     ImGui::End();
 }
 
-void ImGuiManager::manageInput(NodeWorld &nodeWorld) {
+void ImGuiManager::manageInput() {
     if(selectedNode != nullptr){
         Transform& nodeTransform = selectedNode->getTransform();
         glm::vec3 scale = nodeTransform.getScale();

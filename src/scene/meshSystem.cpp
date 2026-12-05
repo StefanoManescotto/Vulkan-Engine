@@ -30,7 +30,7 @@ namespace MeshSystem {
 		std::vector<Mesh> &meshes = meshVerts.meshes;
 		std::vector<uint32_t> meshIds(model.meshes_count);
 		// load all gltf mesh and primitive data
-		for (int i = 0; i < model.meshes_count; ++i) {
+		for (uint32_t i = 0; i < model.meshes_count; ++i) {
 			Mesh mesh;
 			const tg3_mesh *tg3mesh = &model.meshes[i];
 			mesh.name = tg3mesh->name.data != nullptr ? tg3mesh->name.data : "No Name";
@@ -57,13 +57,13 @@ namespace MeshSystem {
 
 			// copy the vertex data
 			mesh.subMeshes.resize(tg3mesh->primitives_count);
-			for (int j = 0; j < tg3mesh->primitives_count; j++) {
+			for (uint32_t j = 0; j < tg3mesh->primitives_count; j++) {
 				const tg3_primitive *primitive = &tg3mesh->primitives[j];
 				mesh.subMeshes[j].materialId = materialIds[primitive->material];
 				mesh.subMeshes[j].vertexStart = meshVerts.vertOffset;
 
 
-				for (int k = 0; k < primitive->attributes_count; k++) {
+				for (uint32_t k = 0; k < primitive->attributes_count; k++) {
 					const tg3_str_int_pair *attr = &primitive->attributes[k];
 					if (strcmp(attr->key.data, "POSITION") == 0) {
 						const tg3_accessor *accessor = &model.accessors[attr->value];
