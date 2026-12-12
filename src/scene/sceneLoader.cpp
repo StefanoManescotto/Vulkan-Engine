@@ -5,6 +5,8 @@
 #include "sceneLoader.h"
 
 #include "render/renderer.h"
+#include "scene/gpuLight.h"
+#include "scene/lightSystem.h"
 #include "scene/material.h"
 #include "tiny_gltf_v3.h"
 #include "stb_image.h"
@@ -75,14 +77,24 @@ namespace SceneLoader {
     }
 
     void setImagesRoles(const tg3_model& model, std::vector<Image>& imgs){
-        for (uint32_t i = 0; i < model.materials_count; i++){
-            tg3_material mat = model.materials[i];
-            if(int32_t mrIndex = mat.pbr_metallic_roughness.base_color_texture.index >= 0) {
-                imgs[mrIndex].role = ImageRole::SRGB;
-            }
-            if(int32_t mrIndex = mat.pbr_metallic_roughness.metallic_roughness_texture.index >= 0) {
-                imgs[mrIndex].role = ImageRole::LINEAR;
-            }
+        auto imageOf = [&](int32_t texIndex) -> int32_t {
+            return texIndex >= 0 ? model.textures[texIndex].source : -1;
+        };
+
+        for (uint32_t i = 0; i < model.materials_count; i++) {
+            const tg3_material& mat = model.materials[i];
+
+            int32_t color = imageOf(mat.pbr_metallic_roughness.base_color_texture.index);
+            int32_t mr = imageOf(mat.pbr_metallic_roughness.metallic_roughness_texture.index);
+            int32_t nrm = imageOf(mat.normal_texture.index);
+            int32_t occ = imageOf(mat.occlusion_texture.index);
+            int32_t emis = imageOf(mat.emissive_texture.index);
+
+            if (color >= 0) imgs[color].role = ImageRole::SRGB;
+            if (emis >= 0) imgs[emis].role = ImageRole::SRGB;
+            if (mr >= 0) imgs[mr].role = ImageRole::LINEAR;
+            if (nrm >= 0) imgs[nrm].role = ImageRole::LINEAR;
+            if (occ >= 0) imgs[occ].role = ImageRole::LINEAR;
         }
     }
 
@@ -155,7 +167,7 @@ namespace SceneLoader {
         return nodeId;
     }
 
-    void loadGltf(VulkanCtx ctx, Renderer& renderer, const std::string &filepath, Scene &sceneObjs) {
+    void loadGltf(VulkanCtx ctx, Renderer& renderer, const std::string& filepath, Scene& sceneObjs) {
         if (!std::filesystem::exists(filepath)) {
             fmt::print("File doesn't exist : {}\n", filepath);
             return;
@@ -192,6 +204,8 @@ namespace SceneLoader {
         std::vector<uint32_t> textureIds = TextureSystem::loadTextures(renderer.getTextureStorage().maxTextures, model, imageIds, samplerIds, sceneObjs.textures);
         std::vector<uint32_t> materialIds = MaterialSystem::loadMaterials(model, textureIds, sceneObjs.materials, sceneObjs.gpuMaterials, renderer);
         std::vector<uint32_t> meshIds = MeshSystem::loadMeshes(model, materialIds, sceneObjs.meshContainer);
+        
+        LightSystem::loadLights(model, sceneObjs.gpuLights);
 
         const tg3_scene *scene = &model.scenes[model.default_scene != -1 ? model.default_scene : 0];
 
@@ -212,17 +226,22 @@ namespace SceneLoader {
         fmt::print("GLTF Loading Successful\n\n");
     }
 
-    Scene loadScene(VulkanCtx& ctx, Renderer& renderer, std::filesystem::path path, GPUBufferVec &GPUBuffers) {
+    Scene loadScene(VulkanCtx& ctx, Renderer& renderer, std::filesystem::path path, GPUBufferVec& GPUBuffers) {
         Scene scene {};
-        constexpr size_t vertexBufferBytes = 64 * 1024 * 1024; // 64MB
-        constexpr size_t indexBufferBytes = 32 * 1024 * 1024; // 32MB
+        // TODO: add check if memory is enough
+        constexpr size_t vertexBufferBytes2 = 128 * 1024 * 1024; // 64MB
+        constexpr size_t indexBufferBytes2 = 32 * 1024 * 1024; // 32MB
+
 
         // VkDeviceSize vertexBufferBytes = scene.meshContainer.vertices.size() * sizeof(scene.meshContainer.vertices[0]);
         // VkDeviceSize indexBufferBytes = scene.meshContainer.indices.size() * sizeof(scene.meshContainer.indices[0]);
 
 
-        initData(ctx, renderer.getCommandContext(), scene, renderer.getTextureStorage(), vertexBufferBytes, indexBufferBytes);
+        initData(ctx, renderer.getCommandContext(), scene, renderer.getTextureStorage(), vertexBufferBytes2, indexBufferBytes2);
         loadGltf(ctx, renderer, path, scene);
+
+        const VkDeviceSize vertexBufferBytes = scene.meshContainer.vertices.size() * sizeof(Vertex);
+        const VkDeviceSize indexBufferBytes  = scene.meshContainer.indices.size()  * sizeof(uint32_t);
 
         Node &root = scene.nodeWorld.getNode(scene.nodeWorld.rootNodeId);
         root.getTransform().setScale(glm::vec3(0.01, 0.01, 0.01));
@@ -269,6 +288,8 @@ namespace SceneLoader {
         GPUBuffers.buffers.push_back(matBuffer);
         GPUBuffers.matBufferId = GPUBuffers.buffers.size();
         gpuBuffer::mapCopyBufferData(ctx.allocator, matBuffer, 0, scene.gpuMaterials.data(), matDataBytes);
+
+        scene.lightsDirtyFrames = 2; // HACK: this should not be here...
 
         return scene;
     }

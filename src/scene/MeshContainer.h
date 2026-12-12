@@ -20,15 +20,6 @@ struct BoundingBox {
             if (plane.normal.x >= 0) pVertex.x = this->max.x;
             if (plane.normal.y >= 0) pVertex.y = this->max.y;
             if (plane.normal.z >= 0) pVertex.z = this->max.z;
-            // float distance = plane.getDistance(pVertex);
-            // fmt::print(
-            // "normal=({}, {}, {}), d={}, distance={}\n",
-            //     plane.normal.x,
-            //     plane.normal.y,
-            //     plane.normal.z,
-            //     plane.distance,
-            //     distance
-            // );
 
             if (plane.getDistance(pVertex) < 0.0f) {
                 return false;
@@ -64,6 +55,7 @@ struct Vertex {
     glm::vec3 color = glm::vec3(1.0f);
     glm::vec3 normal = glm::vec3(0.0f);
     glm::vec2 uv = glm::vec2(0.0f);
+    glm::vec4 tangent  = glm::vec4(0.0f);
 };
 
 struct SubMesh {

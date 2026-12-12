@@ -6,6 +6,7 @@
 #include "vk/gpuBuffer.h"
 #include "vulkanTypes.h"
 #include <glm/detail/qualifier.hpp>
+#include <glm/ext/vector_float3.hpp>
 #include <imgui/imgui.h>
 
 #include <SDL3/SDL.h>
@@ -32,7 +33,7 @@ void Application::manageInputs() {
     //     // m_scene.camera.farPlane--;
     // }
 
-    if(m_uiActions.reqReload){
+    if(m_uiActions.reqReload) {
         SceneLoader::clearScene(m_renderer);
 
         VulkanCtx vkCtx = {.device = m_device.handle(), .allocator = m_allocator};
@@ -45,11 +46,15 @@ void Application::manageInputs() {
         fmt::print("number of gpuimages: {}\n", m_renderer.getTextureStorage().gpuImages.size());
     }
 
+    if(m_uiActions.reqLightsReload) {
+        m_scene.lightsDirtyFrames = 2; // HACK: change this to current frame in flights number
+    }
+
     if(window.isKeyPressed(SDL_SCANCODE_F)) {
         window.setFullscreen(!window.isFulscreen());
     }
 
-    if(!ImGui::GetIO().WantCaptureMouse){
+    if(!ImGui::GetIO().WantCaptureMouse) {
         m_cameraController.updateRotation(window, m_scene.camera);
     }
     m_cameraController.updateMovement(window, m_scene.camera, m_deltaTime);
@@ -97,10 +102,10 @@ void Application::initializeVulkan() {
     
     // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
     //     std::string(SCENES_DIR) + "sea_keep/scene.gltf", gpuBuffers);
-    m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-        std::string(SCENES_DIR) + "mario_kart/scene.gltf", gpuBuffers);
     // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-    //     std::string(SCENES_DIR) + "damagedHelmet/scene.gltf", gpuBuffers);
+    //     std::string(SCENES_DIR) + "mario_kart/scene.gltf", gpuBuffers);
+    m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
+        std::string(SCENES_DIR) + "damagedHelmet/scene.gltf", gpuBuffers);
     // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
     //     std::string(SCENES_DIR) + "cube/scene.gltf", gpuBuffers);
 }

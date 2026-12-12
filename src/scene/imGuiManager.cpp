@@ -1,4 +1,5 @@
 #include "imGuiManager.h"
+#include "scene/gpuLight.h"
 #include "scene/nodeWorld.h"
 #include "utils.h"
 #include "vk/swapchain.h"
@@ -126,6 +127,7 @@ void ImGuiManager::makeNodesTree(uint32_t nodeId, NodeWorld& nodeWorld) {
 
     bool opened = ImGui::TreeNodeEx((void*)(uintptr_t)nodeId, flags, "%s", currentNode.name.c_str());
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
+        selectedLight = nullptr;
         selectedNode = &currentNode;
     }
 
@@ -152,19 +154,34 @@ void ImGuiManager::beginFrame(Scene& scene, uint32_t drawsCount){
         ImGui::Text("Draws: %u", drawsCount);
     }
 
-    if (ImGui::CollapsingHeader("Scene Transform", ImGuiTreeNodeFlags_DefaultOpen)){
+    if (ImGui::CollapsingHeader("Scene nodes", ImGuiTreeNodeFlags_DefaultOpen)){
         NodeWorld& nodeWorld = scene.nodeWorld;
+
+
         uint32_t nodeId = nodeWorld.rootNodeId;
         while(nodeId) {
             makeNodesTree(nodeId, nodeWorld);
             Node rootNode = nodeWorld.getNode(nodeId);
             nodeId = rootNode.nextSiblingId;
         }
+
+        int i = 1;
+        for(GPULight& l : scene.gpuLights) {
+            ImGuiTreeNodeFlags flags = treeNodeFlags;
+            bool opened = ImGui::TreeNodeEx((void*)(uintptr_t)(i*1000), flags, "Light %d", i);
+            if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
+                selectedNode = nullptr;
+                selectedLight = &l;
+            }
+            if (opened)
+                ImGui::TreePop();
+            i++;
+        }
+
         manageInput();
     }
 
     if (ImGui::CollapsingHeader("Scenes", ImGuiTreeNodeFlags_DefaultOpen)){
-        // int i = 0;
         for (std::string& s : m_scenes){
             ImGui::PushID(s.c_str());
 
@@ -181,7 +198,7 @@ void ImGuiManager::beginFrame(Scene& scene, uint32_t drawsCount){
 }
 
 void ImGuiManager::manageInput() {
-    if(selectedNode != nullptr){
+    if(selectedNode != nullptr) {
         Transform& nodeTransform = selectedNode->getTransform();
         glm::vec3 scale = nodeTransform.getScale();
         ImGui::DragFloat("Object Scale", &scale.x, 0.005f, 0.001f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
@@ -192,6 +209,22 @@ void ImGuiManager::manageInput() {
         ImGui::DragFloat("Translation Y", &pos.y, 0.1f);
         ImGui::DragFloat("Translation Z", &pos.z, 0.1f);
         nodeTransform.setPosition(pos);
+    }
+
+    if(selectedLight != nullptr) {
+        ImGui::ColorEdit3("Material Color", &selectedLight->color.x);
+
+        if(selectedLight->type == 1) {
+            glm::vec3& pos = selectedLight->position;
+            ImGui::DragFloat("Translation X", &pos.x, 0.1f);
+            ImGui::DragFloat("Translation Y", &pos.y, 0.1f);
+            ImGui::DragFloat("Translation Z", &pos.z, 0.1f);
+        }
+        
+        float& intensity = selectedLight->intensity;
+        ImGui::DragFloat("Intensity", &intensity, 0.1f);
+
+        m_uiActions->requestLightsReload();
     }
 }
 

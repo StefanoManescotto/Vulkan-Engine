@@ -5,6 +5,7 @@
 #include <volk.h>
 #include <vulkan/vulkan_core.h>
 
+#include "scene/gpuLight.h"
 #include "scene/nodeWorld.h"
 #include "scene/scene.h"
 #include "scene/uiActions.h"
@@ -31,6 +32,7 @@ private:
     ImGuiTreeNodeFlags treeNodeFlags = /*ImGuiTreeNodeFlags_DefaultOpen |*/ ImGuiTreeNodeFlags_Selected | ImGuiTreeNodeFlags_OpenOnArrow 
                             | ImGuiTreeNodeFlags_SpanAvailWidth;;
     Node* selectedNode = nullptr;
+    GPULight* selectedLight = nullptr;
     std::vector<std::string> m_scenes;
 
     void createDescriptorPool(VkDevice device);

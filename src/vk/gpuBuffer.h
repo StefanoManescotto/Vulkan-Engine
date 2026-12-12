@@ -16,6 +16,7 @@ struct GPUBufferVec {
     uint32_t vertexBufferId;
     uint32_t indexBufferId;
     uint32_t matBufferId;
+    uint32_t lightsBufferId;
 };
 
 namespace gpuBuffer {

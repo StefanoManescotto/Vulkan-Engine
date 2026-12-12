@@ -44,6 +44,8 @@ struct MainRenderContext {
     GPUBuffer* renderItemBuffer;
     GPUBuffer* indirectDrawBuffer;
 
+    GPUBuffer* lightsBuffer;
+
     DescSet* cameraSet;
 };
 

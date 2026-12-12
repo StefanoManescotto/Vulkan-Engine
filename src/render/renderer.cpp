@@ -4,6 +4,7 @@
 
 #include "render/renderer.h"
 
+#include <alloca.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <imgui/imgui_internal.h>
 #include <stdexcept>
@@ -12,6 +13,7 @@
 #include "render/mainRenderSystem.h"
 #include "render/toneMapPass.h"
 #include "scene/camera.h"
+#include "scene/gpuLight.h"
 #include "scene/imGuiManager.h"
 #include "scene/textureSystem.h"
 #include "vk/GPUImage.h"
@@ -226,12 +228,19 @@ void Renderer::endFrame() {
     }
 }
 
-void Renderer::renderFrame(const Window* window, Scene &scene, GPUBufferVec &buffers, ImGuiManager& guiManager) {
+void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buffers, ImGuiManager& guiManager) {
     if (!beginFrame(window)) {
         return;
     }
     gpuBuffer::mapCopyBufferData(*m_allocator, currentFrameRes.cameraBuffer, 0, 
         glm::value_ptr(scene.camera.transform.getPosition()), sizeof(glm::vec3));
+
+    if(scene.lightsDirtyFrames){
+        const size_t lightsDataBytes = scene.gpuLights.size() * sizeof(GPULight);
+        gpuBuffer::mapCopyBufferData(*m_allocator, currentFrameRes.lightsBuffer, 0, 
+            scene.gpuLights.data(), lightsDataBytes);
+        scene.lightsDirtyFrames--;
+    }
 
     VkCommandBufferBeginInfo cmdBeginInfo {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -254,6 +263,8 @@ void Renderer::renderFrame(const Window* window, Scene &scene, GPUBufferVec &buf
         .buffers = &buffers,
         .renderItemBuffer = &currentFrameRes.renderItemBuffer,
         .indirectDrawBuffer = &currentFrameRes.indirectDrawBuffer,
+        
+        .lightsBuffer = &currentFrameRes.lightsBuffer,
 
         .cameraSet = &currentFrameRes.cameraSet,
     };
@@ -420,6 +431,10 @@ void Renderer::createSyncResources() {
         res.cameraBuffer = gpuBuffer::createBuffer({.device = m_device->handle(), .allocator = *m_allocator}, 
             sizeof(glm::vec3), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_AUTO, true);
         res.cameraSet.updateUniformDescriptors(0, res.cameraBuffer.buffer, sizeof(glm::vec3), 0);
+        
+        size_t lightsBuffSize = sizeof(GPULight) * 128; // HACK: change max lights number (128)
+        res.lightsBuffer = gpuBuffer::createBuffer({.device = m_device->handle(), .allocator = *m_allocator}, 
+            lightsBuffSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_AUTO, true);
     }
 }
 
@@ -470,6 +485,7 @@ void Renderer::destroyRenderer() {
         res.cameraSet.destroyDescriptors();
 
         vmaDestroyBuffer(*m_allocator, res.cameraBuffer.buffer, res.cameraBuffer.allocation);
+        vmaDestroyBuffer(*m_allocator, res.lightsBuffer.buffer, res.lightsBuffer.allocation);
 
         vmaUnmapMemory(*m_allocator, res.indirectDrawBuffer.allocation);
         vmaDestroyBuffer(*m_allocator, res.indirectDrawBuffer.buffer, res.indirectDrawBuffer.allocation);

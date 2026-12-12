@@ -8,7 +8,7 @@ enum class ImageRole {
 struct Image {
     int width;
     int height;
-    int channels;
-    ImageRole role;
+    int channels = 4;
+    ImageRole role = ImageRole::LINEAR;
     unsigned char* data;
 };

@@ -29,7 +29,9 @@ class Window;
 struct FrameConstants {
 	uint64_t vertexBufferAddress = 0;
 	uint64_t materialBufferAddress = 0;
+    uint64_t lightsBufferAddress = 0;
 	uint64_t renderItemsAddress = 0;
+    uint32_t lightsCount = 0;
 };
 
 struct FrameResources {
@@ -48,6 +50,8 @@ struct FrameResources {
     
     GPUBuffer cameraBuffer;
     DescSet cameraSet;
+
+    GPUBuffer lightsBuffer;
 
     GPUBuffer indirectDrawBuffer;
 	GPUBuffer renderItemBuffer;

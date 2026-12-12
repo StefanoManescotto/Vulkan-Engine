@@ -5,6 +5,7 @@
 #include "render/mainRenderSystem.h"
 #include "render/renderer.h"
 #include "vk/GPUImageSystem.h"
+#include "vk/gpuBuffer.h"
 
 #include <algorithm>
 #include <glm/ext/matrix_float4x4.hpp>
@@ -162,11 +163,14 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
 
 
         FrameConstants frameConsts;
-        GPUBuffer &vertBuffer = ctx.buffers->buffers[ctx.buffers->vertexBufferId - 1];
-        GPUBuffer &materialBuffer = ctx.buffers->buffers[ctx.buffers->matBufferId - 1];
+        GPUBuffer& vertBuffer = ctx.buffers->buffers[ctx.buffers->vertexBufferId - 1];
+        GPUBuffer& materialBuffer = ctx.buffers->buffers[ctx.buffers->matBufferId - 1];
+        GPUBuffer& lightsBuffer = *ctx.lightsBuffer;
         frameConsts.vertexBufferAddress = vertBuffer.deviceAddress;
         frameConsts.materialBufferAddress = materialBuffer.deviceAddress;
+        frameConsts.lightsBufferAddress = lightsBuffer.deviceAddress;
         frameConsts.renderItemsAddress = ctx.renderItemBuffer->deviceAddress;
+        frameConsts.lightsCount = static_cast<uint32_t>(ctx.scene->gpuLights.size());
 
         GPUBuffer &idxBuffer = ctx.buffers->buffers[ctx.buffers->indexBufferId - 1];
         vkCmdBindIndexBuffer(ctx.cmd, idxBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);

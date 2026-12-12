@@ -22,6 +22,7 @@ file(GLOB_RECURSE ALL_SOURCES CONFIGURE_DEPENDS
 add_executable(VulkanEngine
         ${ALL_SOURCES}
         includes/tinygltf.cpp
+        includes/mikktspace.c
 
         # ImGui
         ${IMGUI_DIR}/imgui.cpp
@@ -55,6 +56,16 @@ target_link_libraries(VulkanEngine PRIVATE
         glm::glm
         fmt::fmt
 )
+
+include(FetchContent)
+FetchContent_Declare(
+        meshoptimizer
+        GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git
+        GIT_TAG        v0.22   # pick the latest release tag
+)
+FetchContent_MakeAvailable(meshoptimizer)
+
+target_link_libraries(VulkanEngine PRIVATE meshoptimizer)
 
 if(UNIX AND NOT APPLE)
         target_link_libraries(VulkanEngine PRIVATE

@@ -13,27 +13,48 @@ struct GPUMaterial {
     uint metRoughTexIndex;
     float metallicFactor;
     float roughnessFactor;
+    uint normalTexIndex;
+    uint emissiveTexIndex;
+    float emissiveFactor;
+    uint aoTexIndex;
 };
 
 layout(buffer_reference, scalar) readonly buffer MaterialPtr {
     GPUMaterial materials[];
 };
 
+struct GPULights {
+    vec3 position;
+    float range;
+    vec3 color;
+    float intensity;
+    vec3 direction; 
+    uint type;
+    float innerConeCos;
+    float outerConeCos;
+};
+
+layout(buffer_reference, scalar) readonly buffer LightsPtr {
+    GPULights lights[];
+};
+
 // layout(location = 0) in vec3 inColor;
 // layout(location = 4) in flat vec4 inMaterialBaseColor;
 
-layout(location = 0) in vec3 inNormal;
-layout(location = 1) in vec2 inUV;
-// layout(location = 2) in flat uint inTextureIndex;
-layout(location = 3) in flat uint64_t vMaterialPtr;
-layout(location = 4 ) in flat uint vMaterialIndex;
-layout(location = 5) in vec3 vWorldPos;
+layout (location = 0) in vec3 inNormal;
+layout (location = 1) in vec2 inUV;
+layout (location = 2) in vec4 inTangent;
+layout (location = 3) in flat uint64_t vMaterialPtr;
+layout (location = 4 ) in flat uint vMaterialIndex;
+layout (location = 5) in vec3 vWorldPos;
+layout (location = 6) in flat uint64_t vLightsPtr;
+layout (location = 7) in flat uint64_t vLightsCount;
 
-layout(location = 0) out vec4 fragColor;
+layout (location = 0) out vec4 fragColor;
 
-layout(set = 0, binding = 0) uniform sampler2D textures[];
+layout (set = 0, binding = 0) uniform sampler2D textures[];
 
-layout(set = 1, binding = 0) uniform CameraUniform {
+layout (set = 1, binding = 0) uniform CameraUniform {
     vec3 cameraPos;
 } uCamera;
 
@@ -119,14 +140,32 @@ vec3 evalDirectPBR(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo, float met
 void main() {
     MaterialPtr matBuff = MaterialPtr(vMaterialPtr);
     GPUMaterial mat = matBuff.materials[vMaterialIndex];
-    // debugPrintfEXT("My float is %f and texture is: %f", uCamera.cameraPos.x, uCamera.cameraPos.y);
+    // debugPrintfEXT("Tangent: %f . %f . %f", inTangent.x, inTangent.y, inTangent.z);
     
-    vec3 nNormal = normalize(inNormal);
+    // vec3 nNormal = normalize(inNormal);
+    vec3 N = normalize(inNormal);
+
+    if (mat.normalTexIndex > 0 && length(inTangent.xyz) > 1e-4) {
+        vec3 T = normalize(inTangent.xyz);
+        T = normalize(T - dot(T, N) * N);
+        vec3 B = cross(N, T) * inTangent.w;
+        vec3 tn = texture(textures[nonuniformEXT(mat.normalTexIndex)], inUV).rgb * 2.0 - 1.0;
+        N = normalize(mat3(T, B, N) * tn);
+    }
+
+    // Gram-Schmidt orthogonalization
+    // T = normalize(T - dot(T, N) * N);
+    // vec3 B = cross(N, T) * inTangent.w;
+    // mat3 TBN = mat3(T, B, N);
+    
+    // vec3 tangentNormal = normalize(texture(textures[nonuniformEXT(mat.normalTexIndex)], inUV).rgb * 2.0 - 1.0);
+    // // tangentNormal.y = -tangentNormal.y;
+    // N = normalize(TBN * tangentNormal);
 
     // pbr
     float roughness = mat.roughnessFactor;
     float metallic = mat.metallicFactor;
-    vec3 lightColor = vec3(1,1,1);
+    vec3 lightColor = vec3(4.0);
     vec3 lightPos = vec3(2,2,2);
 
     vec3 albedo;
@@ -137,13 +176,51 @@ void main() {
     // float uAlphaCutoff = .5;
     // if (alpha < uAlphaCutoff) discard;
 
-    vec3 N = normalize(nNormal);
+    // vec3 N = normalize(nNormal);
     vec3 V = normalize(uCamera.cameraPos - vWorldPos);
-    vec3 L = normalize(lightPos - vWorldPos);
+    // vec3 L = normalize(lightPos - vWorldPos);
+    // N = normalize(inNormal);
 
-    vec3 Lo = evalDirectPBR(N, V, L, lightColor, albedo, metallic, roughness);
+    vec3 Lo = vec3(0);
+
+    LightsPtr lightsPtr = LightsPtr(vLightsPtr);
+    for (int i = 0; i < vLightsCount; i++) {
+        GPULights light = lightsPtr.lights[i];
+        vec3 L;
+        vec3 radiance = light.color * light.intensity;
+
+        if (light.type == 0) {
+            // Directional light
+            L = normalize(-light.direction);
+        } else {
+            // Point (or Spot) light
+            vec3 toLight = light.position - vWorldPos;
+            float dist = length(toLight);
+            L = toLight / max(dist, 1e-4);
+
+            // attenuation
+            float attenuation = 1.0 / max(dist * dist, 1e-4);
+            if (light.range > 0.0) {
+                float factor = clamp(1.0 - pow(dist / light.range, 4.0), 0.0, 1.0);
+                attenuation *= factor * factor;
+            }
+            radiance *= attenuation;
+        }
+
+        Lo += evalDirectPBR(N, V, L, radiance, albedo, metallic, roughness);
+    }
+    // vec3 Lo = evalDirectPBR(N, V, L, lightColor, albedo, metallic, roughness);
     vec3 ambient = vec3(.03) * albedo; // Placeholder until IBL / ambient is added
 
-    fragColor = vec4(ambient + Lo, alpha);
+
+    vec3 emissive = vec3(0);
+    if(mat.emissiveTexIndex > 0) {
+        emissive = texture(textures[nonuniformEXT(mat.emissiveTexIndex)], inUV).rgb * mat.emissiveFactor;
+    }
+    if(mat.aoTexIndex > 0) {
+        ambient *= texture(textures[nonuniformEXT(mat.aoTexIndex)], inUV).r;
+    }
+    fragColor = vec4(ambient + Lo + emissive, alpha);
+    // fragColor = vec4(vec3(inTangent.w * 0.5 + 0.5), 1.0);
     // fragColor = vec4(albedo, 1.0);
 }

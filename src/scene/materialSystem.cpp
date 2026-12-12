@@ -14,20 +14,30 @@ namespace MaterialSystem {
         for (uint32_t i = 0; i < model.materials_count; ++i) {
             const tg3_material *tg3mat = &model.materials[i];
             gpuMat.push_back( GPUMaterial {
-                    .baseColor = glm::vec4(
-                        tg3mat->pbr_metallic_roughness.base_color_factor[0],
-                        tg3mat->pbr_metallic_roughness.base_color_factor[1],
-                        tg3mat->pbr_metallic_roughness.base_color_factor[2],
-                        tg3mat->pbr_metallic_roughness.base_color_factor[3]),
-                    .textureIndex = tg3mat->pbr_metallic_roughness.base_color_texture.index != -1
-                        ? textureIds[tg3mat->pbr_metallic_roughness.base_color_texture.index] - 1
-                        : 0, // fallback white texture
-                    .metRoughTexIndex = tg3mat->pbr_metallic_roughness.metallic_roughness_texture.index != -1
-                        ? textureIds[tg3mat->pbr_metallic_roughness.metallic_roughness_texture.index] - 1
-                        : 0,
-                    .metallicFactor = static_cast<float>(tg3mat->pbr_metallic_roughness.metallic_factor),
-                    .roughnessFactor = static_cast<float>(tg3mat->pbr_metallic_roughness.roughness_factor)
-                });
+                .baseColor = glm::vec4(
+                    tg3mat->pbr_metallic_roughness.base_color_factor[0],
+                    tg3mat->pbr_metallic_roughness.base_color_factor[1],
+                    tg3mat->pbr_metallic_roughness.base_color_factor[2],
+                    tg3mat->pbr_metallic_roughness.base_color_factor[3]),
+                .textureIndex = tg3mat->pbr_metallic_roughness.base_color_texture.index != -1
+                    ? textureIds[tg3mat->pbr_metallic_roughness.base_color_texture.index] - 1
+                    : 0, // fallback white texture
+                .metRoughTexIndex = tg3mat->pbr_metallic_roughness.metallic_roughness_texture.index != -1
+                    ? textureIds[tg3mat->pbr_metallic_roughness.metallic_roughness_texture.index] - 1
+                    : 0,
+                .metallicFactor = static_cast<float>(tg3mat->pbr_metallic_roughness.metallic_factor),
+                .roughnessFactor = static_cast<float>(tg3mat->pbr_metallic_roughness.roughness_factor),
+                .normalTexIndex = tg3mat->normal_texture.index != -1 
+                    ? textureIds[tg3mat->normal_texture.index] - 1
+                    : 0,
+                .emissiveTexIndex = tg3mat->emissive_texture.index != -1
+                    ? textureIds[tg3mat->emissive_texture.index] - 1
+                    : 0,
+                .emissiveFactor = static_cast<float>(*tg3mat->emissive_factor),
+                .aoTexIndex = tg3mat->occlusion_texture.index != -1
+                    ? textureIds[tg3mat->occlusion_texture.index] - 1
+                    : 0,
+            });
             materialIds[i] = gpuMat.size();
             
             std::vector<Shader> shaders;
