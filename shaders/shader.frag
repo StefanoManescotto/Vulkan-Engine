@@ -17,6 +17,8 @@ struct GPUMaterial {
     uint emissiveTexIndex;
     float emissiveFactor;
     uint aoTexIndex;
+    uint alphaMode;
+    float alphaCutoff;
 };
 
 layout(buffer_reference, scalar) readonly buffer MaterialPtr {
@@ -38,9 +40,6 @@ layout(buffer_reference, scalar) readonly buffer LightsPtr {
     GPULights lights[];
 };
 
-// layout(location = 0) in vec3 inColor;
-// layout(location = 4) in flat vec4 inMaterialBaseColor;
-
 layout (location = 0) in vec3 inNormal;
 layout (location = 1) in vec2 inUV;
 layout (location = 2) in vec4 inTangent;
@@ -53,7 +52,6 @@ layout (location = 7) in flat uint64_t vLightsCount;
 layout (location = 0) out vec4 fragColor;
 
 layout (set = 0, binding = 0) uniform sampler2D textures[];
-
 layout (set = 1, binding = 0) uniform CameraUniform {
     vec3 cameraPos;
 } uCamera;
@@ -92,10 +90,7 @@ vec3 srgbToLinear(vec3 c) {
 
 void resolveMaterial(GPUMaterial mat, vec2 uv, out vec3 albedo, out float alpha, inout float metallic, inout float roughness) {
     vec4 baseSample = vec4(1.0);
-    // if (mat.colorTextureIndex >= 0) {
     baseSample = texture(textures[nonuniformEXT(mat.colorTextureIndex)], uv);
-    // baseSample.rgb = srgbToLinear(baseSample.rgb);
-    // }
 
     vec4 baseColor = mat.baseColor * baseSample;
     albedo = baseColor.rgb;
@@ -114,7 +109,8 @@ void resolveMaterial(GPUMaterial mat, vec2 uv, out vec3 albedo, out float alpha,
     roughness = clamp(roughness, 0.04, 1.0);
 }
 
-vec3 evalDirectPBR(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo, float metallic, float roughness) {
+void evalDirectPBR(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo, float metallic, float roughness,
+    out vec3 outDiffuse, out vec3 outSpecular) {
     vec3 H = normalize(V + L);
 
     // Base reflectivity: 0.04 for dielectrics, albedo for metals
@@ -133,7 +129,8 @@ vec3 evalDirectPBR(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo, float met
     vec3 kD = (vec3(1.0) - kS) * (1.0 - metallic);
 
     float NdotL = max(dot(N, L), 0.0);
-    return (kD * albedo / PI + specular) * radiance * NdotL;
+    outDiffuse  = (kD * albedo / PI) * radiance * NdotL;
+    outSpecular = specular * radiance * NdotL;
 }
 
 
@@ -153,15 +150,6 @@ void main() {
         N = normalize(mat3(T, B, N) * tn);
     }
 
-    // Gram-Schmidt orthogonalization
-    // T = normalize(T - dot(T, N) * N);
-    // vec3 B = cross(N, T) * inTangent.w;
-    // mat3 TBN = mat3(T, B, N);
-    
-    // vec3 tangentNormal = normalize(texture(textures[nonuniformEXT(mat.normalTexIndex)], inUV).rgb * 2.0 - 1.0);
-    // // tangentNormal.y = -tangentNormal.y;
-    // N = normalize(TBN * tangentNormal);
-
     // pbr
     float roughness = mat.roughnessFactor;
     float metallic = mat.metallicFactor;
@@ -172,16 +160,13 @@ void main() {
     float alpha;
     resolveMaterial(mat, inUV, albedo, alpha, metallic, roughness);
 
-    // Optional alpha mask / blend handling
-    // float uAlphaCutoff = .5;
-    // if (alpha < uAlphaCutoff) discard;
+    // Alpha mode 'mask' handling
+    if (mat.alphaMode == 1 && alpha < mat.alphaCutoff) discard;
 
-    // vec3 N = normalize(nNormal);
     vec3 V = normalize(uCamera.cameraPos - vWorldPos);
-    // vec3 L = normalize(lightPos - vWorldPos);
-    // N = normalize(inNormal);
 
-    vec3 Lo = vec3(0);
+    vec3 diffuseLo  = vec3(0.0);
+    vec3 specularLo = vec3(0.0);
 
     LightsPtr lightsPtr = LightsPtr(vLightsPtr);
     for (int i = 0; i < vLightsCount; i++) {
@@ -193,7 +178,7 @@ void main() {
             // Directional light
             L = normalize(-light.direction);
         } else {
-            // Point (or Spot) light
+            // Point light
             vec3 toLight = light.position - vWorldPos;
             float dist = length(toLight);
             L = toLight / max(dist, 1e-4);
@@ -205,22 +190,30 @@ void main() {
                 attenuation *= factor * factor;
             }
             radiance *= attenuation;
-        }
+        } // add spot lights
 
-        Lo += evalDirectPBR(N, V, L, radiance, albedo, metallic, roughness);
+        vec3 d, s;
+        evalDirectPBR(N, V, L, radiance, albedo, metallic, roughness, d, s);
+        diffuseLo += d;
+        specularLo += s;
     }
     // vec3 Lo = evalDirectPBR(N, V, L, lightColor, albedo, metallic, roughness);
-    vec3 ambient = vec3(.03) * albedo; // Placeholder until IBL / ambient is added
-
-
-    vec3 emissive = vec3(0);
-    if(mat.emissiveTexIndex > 0) {
-        emissive = texture(textures[nonuniformEXT(mat.emissiveTexIndex)], inUV).rgb * mat.emissiveFactor;
-    }
-    if(mat.aoTexIndex > 0) {
+    vec3 ambient = vec3(0.03) * albedo;
+    if (mat.aoTexIndex > 0) {
         ambient *= texture(textures[nonuniformEXT(mat.aoTexIndex)], inUV).r;
     }
-    fragColor = vec4(ambient + Lo + emissive, alpha);
-    // fragColor = vec4(vec3(inTangent.w * 0.5 + 0.5), 1.0);
-    // fragColor = vec4(albedo, 1.0);
+
+    vec3 emissive = vec3(0.0);
+    if (mat.emissiveTexIndex > 0) {
+        emissive = texture(textures[nonuniformEXT(mat.emissiveTexIndex)], inUV).rgb * mat.emissiveFactor;
+    }
+
+    if (mat.alphaMode == 2) {
+        // Premultiplied alpha: diffuse/dirt is scaled by alpha, specular reflections stay full strength
+        fragColor = vec4((ambient + diffuseLo) * alpha + specularLo + emissive, alpha);
+        // fragColor = vec4(vMaterialIndex, 0.5, 0.5, 1);
+        // fragColor = vec4(1.0, 0.0, 0.0, 0.5);
+    } else {
+        fragColor = vec4(ambient + diffuseLo + specularLo + emissive, 1.0);
+    }
 }

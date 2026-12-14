@@ -27,12 +27,28 @@ uint32_t PipelineManager::getOrCreatePipeline(const PipelineKey& key) {
         .colorAttachmentCount = 1,
         .pColorAttachmentFormats = &key.colorAttachmentFormat,
         .depthAttachmentFormat = key.depthAttachmentFormat,
-        .stencilAttachmentFormat = VK_FORMAT_UNDEFINED
+        .stencilAttachmentFormat = VK_FORMAT_UNDEFINED,
     };
 
     pipelineConfig.depthStencilInfo.depthTestEnable = key.enableDepthTest;
-    pipelineConfig.depthStencilInfo.depthWriteEnable = key.enableDepthTest;
+    pipelineConfig.depthStencilInfo.depthWriteEnable = key.enableDepthWrite;
     
+    pipelineConfig.colorBlendAttachment.blendEnable = key.enableBlending;
+    if(key.enableBlending) {
+        pipelineConfig.colorBlendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        pipelineConfig.colorBlendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        pipelineConfig.colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+        pipelineConfig.colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        pipelineConfig.colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+        pipelineConfig.colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+        pipelineConfig.colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                                        VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    }
+    
+    if(!key.enableCullMode) {
+        pipelineConfig.rasterizationInfo.cullMode = VK_CULL_MODE_NONE;
+    }
+
     return createPipeline(pipelineConfig, key);
 }
 
@@ -76,7 +92,8 @@ uint32_t PipelineManager::createPipeline(const PipelineConfig& config, const Pip
     }
 
     newPipeline.pipelineLayout = key.pLayout;
-    
+    m_layouts.insert(key.pLayout);
+
     uint32_t index = static_cast<uint32_t>(m_pipelines.size());
     m_pipelines.push_back(newPipeline);
     m_lookup[key] = index;
@@ -86,14 +103,17 @@ uint32_t PipelineManager::createPipeline(const PipelineConfig& config, const Pip
 
 void PipelineManager::destroyPipelines() {
     for (Pipeline& p : m_pipelines) {
-        if (p.pipelineLayout) {
-            vkDestroyPipelineLayout(m_device, p.pipelineLayout, nullptr);
-            p.pipelineLayout = nullptr;
-        }
-        if (p.handle) {
+        if (p.handle != VK_NULL_HANDLE) {
             vkDestroyPipeline(m_device, p.handle, nullptr);
-            p.handle = nullptr;
+            p.handle = VK_NULL_HANDLE;
         }
     }
     m_pipelines.clear();
+
+    for (auto l : m_layouts) {
+        if (l != VK_NULL_HANDLE) {
+            vkDestroyPipelineLayout(m_device, l, nullptr);
+        }
+    }
+    m_layouts.clear();
 }

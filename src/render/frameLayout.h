@@ -6,5 +6,5 @@ struct FrameLayout {
     VkDescriptorSetLayout globalSetLayout;
     VkPushConstantRange framePushConstant;
     VkPushConstantRange drawPushConstant;
-    VkPipelineLayout    defaultPipelineLayout;
+    VkPipelineLayout defaultPipelineLayout;
 };

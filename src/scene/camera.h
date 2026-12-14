@@ -70,14 +70,8 @@ struct Frustum {
 
 class Camera {
 public:
-    enum CameraMovement {
-        FORWARD,
-        BACKWARD,
-        LEFT,
-        RIGHT,
-    };
-
-    Camera();
+    
+Camera();
 
     Transform transform;
 
@@ -91,15 +85,13 @@ public:
     glm::vec3 front = glm::vec3(0.0f, 0.0f, -1.0f);;
     glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
 
-    void moveCamera(CameraMovement movement, float deltaTime);
+    // void moveCamera(CameraMovement movement, float deltaTime);
+    void translateCamera(glm::vec3 translation);
     void rotateCamera(float deltaX, float deltaY);
     void updateMatrices(float aspectW, float aspectH);
     Frustum getFrustum() { return m_frustum; }
 
 private:
-    float cameraSpeed = 7.5f;
-    float sensitivity = .01f;
     Frustum m_frustum;
-
     glm ::vec3 eulerAngles = glm::vec3(0.0f, 0.0f, 0.0f);
 };

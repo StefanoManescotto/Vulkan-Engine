@@ -26,15 +26,17 @@ void Application::manageInputs() {
     }
 
     // Far plane
-    // if(window.isKeyDown(SDL_SCANCODE_UP)){
-    //     // m_scene.camera.farPlane++;
-    // }
-    // if(window.isKeyDown(SDL_SCANCODE_DOWN)){
-    //     // m_scene.camera.farPlane--;
-    // }
+    if(window.isKeyDown(SDL_SCANCODE_UP)){
+        m_scene.camera.farPlane++;
+    }
+    if(window.isKeyDown(SDL_SCANCODE_DOWN)){
+        m_scene.camera.farPlane--;
+    }
 
     if(m_uiActions.reqReload) {
         SceneLoader::clearScene(m_renderer);
+        // m_renderer.destroyRenderer();
+        // m_renderer.init(&m_device, &m_allocator, &window, 1024);
 
         VulkanCtx vkCtx = {.device = m_device.handle(), .allocator = m_allocator};
         m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
@@ -47,7 +49,7 @@ void Application::manageInputs() {
     }
 
     if(m_uiActions.reqLightsReload) {
-        m_scene.lightsDirtyFrames = 2; // HACK: change this to current frame in flights number
+        m_renderer.reloadLights();
     }
 
     if(window.isKeyPressed(SDL_SCANCODE_F)) {
@@ -99,15 +101,8 @@ void Application::initializeVulkan() {
     m_renderer.init(&m_device, &m_allocator, &window, 1024);
     
     VulkanCtx vkCtx = { .device = m_device.handle(), .allocator = m_allocator };
-    
-    // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-    //     std::string(SCENES_DIR) + "sea_keep/scene.gltf", gpuBuffers);
-    // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-    //     std::string(SCENES_DIR) + "mario_kart/scene.gltf", gpuBuffers);
     m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-        std::string(SCENES_DIR) + "damagedHelmet/scene.gltf", gpuBuffers);
-    // m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-    //     std::string(SCENES_DIR) + "cube/scene.gltf", gpuBuffers);
+        std::string(SCENES_DIR) + "car_scene/scene.gltf", gpuBuffers);
 }
 
 void Application::shutdown() {
@@ -125,7 +120,6 @@ void Application::shutdown() {
     }
 
     window.destroySurface();
-
     m_device.destroyDevice();
 
     if (vulkanInstance) {

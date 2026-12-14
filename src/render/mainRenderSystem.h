@@ -4,8 +4,6 @@
 
 #pragma once
 
-#include "render/renderSystem.h"
-#include "scene/imGuiManager.h"
 #include "scene/scene.h"
 #include "scene/textureStorage.h"
 #include "vk/GPUImage.h"
@@ -26,6 +24,7 @@ struct DrawItem {
     int32_t vertexOffset;
     glm::mat4 wvp;
     glm::mat4 worldMatrix;
+    float distanceToCamera = 0.0f;
 };
 
 struct MainRenderContext {
@@ -49,21 +48,11 @@ struct MainRenderContext {
     DescSet* cameraSet;
 };
 
-struct MainPipelineContext : PipelineContext {
-    VkShaderModule vertexShader;
-    VkShaderModule fragmentShader;
-
-    MainPipelineContext(VkFormat color, VkFormat depth, VkShaderModule vert, VkShaderModule frag) : PipelineContext{color, depth},
-    vertexShader(std::move(vert)),
-    fragmentShader(std::move(frag)) {}
-};
-
-class MainRenderSystem : RenderSystem<MainRenderContext, MainPipelineContext> {
+class MainRenderSystem {
 public:
-    void render(MainRenderContext &ctx) override;
-    void render2(MainRenderContext &ctx, TextureStorage &texStorage, PipelineManager& pManager);
+    void render(MainRenderContext &ctx, TextureStorage &texStorage, PipelineManager& pManager);
 
-    void destroyRenderSystem() override;
+    void destroyRenderSystem();
     uint32_t getDrawsCount() { return m_lastDrawsCount/3; }
 
 private:

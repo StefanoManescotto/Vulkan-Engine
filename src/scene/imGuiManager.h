@@ -38,4 +38,5 @@ private:
     void createDescriptorPool(VkDevice device);
     static void checkImGuiResult(VkResult res);
     bool getScenesName();
+    void modifyVec3(glm::vec3& vec, const std::string& label);
 };

@@ -4,6 +4,8 @@
 #include "utils.h"
 #include "vk/swapchain.h"
 
+#include <fmt/base.h>
+#include <fmt/format.h>
 #include <imgui/imgui.h>
 #include <imgui/imgui_impl_sdl3.h>
 #include <imgui/imgui_impl_vulkan.h>
@@ -46,7 +48,8 @@ void ImGuiManager::init(SDL_Window* window, VulkanCore& vkCore, UIActions& uiAct
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableSetMousePos;
     // io.DisplaySize.x = 
 
-    ImGui::GetStyle().FontScaleMain = 1.0f;
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.FontScaleMain = 1.0f;
     ImGui::StyleColorsDark();
 
     VkPipelineRenderingCreateInfo pipelineInfo = {
@@ -205,20 +208,18 @@ void ImGuiManager::manageInput() {
         nodeTransform.setScale(glm::vec3(scale.x, scale.x, scale.x));
 
         glm::vec3 pos = nodeTransform.getPosition();
-        ImGui::DragFloat("Translation X", &pos.x, 0.1f);
-        ImGui::DragFloat("Translation Y", &pos.y, 0.1f);
-        ImGui::DragFloat("Translation Z", &pos.z, 0.1f);
+        modifyVec3(pos, "Position");
         nodeTransform.setPosition(pos);
     }
 
     if(selectedLight != nullptr) {
         ImGui::ColorEdit3("Material Color", &selectedLight->color.x);
 
-        if(selectedLight->type == 1) {
-            glm::vec3& pos = selectedLight->position;
-            ImGui::DragFloat("Translation X", &pos.x, 0.1f);
-            ImGui::DragFloat("Translation Y", &pos.y, 0.1f);
-            ImGui::DragFloat("Translation Z", &pos.z, 0.1f);
+        if(selectedLight->type == 0) {
+            modifyVec3(selectedLight->direction, "Direction");
+        } 
+        else if(selectedLight->type == 1) {
+            modifyVec3(selectedLight->position, "Position");
         }
         
         float& intensity = selectedLight->intensity;
@@ -226,6 +227,12 @@ void ImGuiManager::manageInput() {
 
         m_uiActions->requestLightsReload();
     }
+}
+
+void ImGuiManager::modifyVec3(glm::vec3& vec, const std::string& label) {
+    ImGui::DragFloat(fmt::format("{} X", label).c_str(), &vec.x, 0.1f);
+    ImGui::DragFloat(fmt::format("{} Y", label).c_str(), &vec.y, 0.1f);
+    ImGui::DragFloat(fmt::format("{} Z", label).c_str(), &vec.z, 0.1f);
 }
 
 void ImGuiManager::render(VkCommandBuffer cmd){

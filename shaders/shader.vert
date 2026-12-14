@@ -40,6 +40,8 @@ struct GPUMaterial {
     uint emissiveTexIndex;
     float emissiveFactor;
     uint aoTexIndex;
+    uint alphaMode;
+    float alphaCutoff;
 };
 
 layout(buffer_reference, scalar) readonly buffer MaterialPtr {
@@ -55,10 +57,6 @@ struct RenderItem {
 layout(buffer_reference, scalar) readonly buffer RenderItemPtr {
     RenderItem renderItems[];
 };
-
-
-// layout (location = 0) out vec3 outColor;
-// layout (location = 4) out flat vec4 outMaterialBaseColor;
 
 layout (location = 0) out vec3 outNormal;
 layout (location = 1) out vec2 outUV;
@@ -79,15 +77,11 @@ void main() {
     MaterialPtr matBuff = MaterialPtr(frameConsts.materialBufferAddress);
     GPUMaterial material = matBuff.materials[ri.materialIndex];
     
-
     vec4 worldPos = ri.worldMatrix * vec4(v.position, 1.0);
     outWorldPosition = worldPos.xyz;
     
-
     gl_Position = ri.wvp * vec4(v.position, 1.0);
 
-    // outColor = v.color;
-    // outNormal = mat3x3(transpose(inverse(ri.worldMatrix))) * v.normal; 
     mat3 normalMatrix = transpose(inverse(mat3(ri.worldMatrix)));
 
     outNormal = normalize(normalMatrix * v.normal);
@@ -95,11 +89,7 @@ void main() {
     outTangent.w = v.tangent.w;
 
     // debugPrintfEXT("Tangent: %f . %f . %f", v.tangent.x, v.tangent.y, v.tangent.z);
-
-
     outUV = v.uv;
-    // outTextureIndex = material.colorTextureIndex;
-    // outMaterialBaseColor = material.baseColor;
 
     materialPtr = uint64_t(matBuff);
     outMaterialIndex = ri.materialIndex;

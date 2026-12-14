@@ -4,7 +4,6 @@
 #include <SDL3/SDL_vulkan.h>
 #include <shaderc/shaderc.hpp>
 
-// #include "scene/nodeWorld.h"
 #include "scene/cameraController.h"
 #include "scene/imGuiManager.h"
 #include "scene/uiActions.h"

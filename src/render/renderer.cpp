@@ -54,15 +54,8 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
 
     m_shaderManager.addShader("shader.vert", shaderc_vertex_shader, "vertexShader");
     m_shaderManager.addShader("shader.frag", shaderc_fragment_shader, "fragmentShader");
-    MainPipelineContext pCtx {
-    res.colorImage.config.format,
-    res.depthImage.config.format,
-        m_shaderManager.getShaderModule("vertexShader"),
-        m_shaderManager.getShaderModule("fragmentShader")
-    };
 
     createCommandBuffer();
-
     createIndirectDrawBuffers(maxNodes);
 
     TextureSystem::createDescriptorSets(device->handle(), m_texStorage);
@@ -83,7 +76,7 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
     };
     VK_CHECK( vkCreatePipelineLayout(device->handle(), &pipelineLayoutInfo, nullptr, &m_frameLayout.defaultPipelineLayout) );
 
-
+    m_lightsDirtyFrames = MaxFramesInFlight;
     m_tonePass.init(m_device, m_shaderManager, m_pipelineManager, m_frameResources[0].ds.getDescLayout());
 }
 
@@ -92,10 +85,8 @@ void Renderer::initImages() {
     imgConfig.extent = swapchain.getSwapchainExtent();
     VulkanCtx ctx = {.device = m_device->handle(), .allocator = *m_allocator};
     for (FrameResources& res : m_frameResources) {
-        // GPUImageConfig geometryImage = GPUImageConfig::ColorAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_B8G8R8A8_SRGB);
-        // geometryImage.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        GPUImageSystem::allocateImage(ctx, GPUImageConfig::ColorAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_B8G8R8A8_SRGB), res.colorImage);
         GPUImageSystem::allocateImage(ctx, GPUImageConfig::ColorAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_R16G16B16A16_SFLOAT), res.geometryImage);
+        GPUImageSystem::allocateImage(ctx, GPUImageConfig::ColorAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_B8G8R8A8_SRGB), res.colorImage);
         GPUImageSystem::allocateImage(ctx, GPUImageConfig::DepthAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_D32_SFLOAT), res.depthImage);
     }
 }
@@ -235,11 +226,11 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
     gpuBuffer::mapCopyBufferData(*m_allocator, currentFrameRes.cameraBuffer, 0, 
         glm::value_ptr(scene.camera.transform.getPosition()), sizeof(glm::vec3));
 
-    if(scene.lightsDirtyFrames){
+    if(m_lightsDirtyFrames){
         const size_t lightsDataBytes = scene.gpuLights.size() * sizeof(GPULight);
         gpuBuffer::mapCopyBufferData(*m_allocator, currentFrameRes.lightsBuffer, 0, 
             scene.gpuLights.data(), lightsDataBytes);
-        scene.lightsDirtyFrames--;
+        m_lightsDirtyFrames--;
     }
 
     VkCommandBufferBeginInfo cmdBeginInfo {
@@ -268,7 +259,7 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
 
         .cameraSet = &currentFrameRes.cameraSet,
     };
-    m_mainRenderSystem.render2(mainRenderCtx, m_texStorage, m_pipelineManager);
+    m_mainRenderSystem.render(mainRenderCtx, m_texStorage, m_pipelineManager);
 
     ToneMapContext toneContext {
         .cmd = currentFrameRes.commandBuffer,
@@ -454,6 +445,12 @@ void Renderer::clearTextureStorage() {
     }
     m_texStorage.gpuImages.clear();
     m_texStorage.samplers.clear();
+
+    // m_pipelineManager.destroyPipelines();
+}
+
+void Renderer::reloadLights() {
+    m_lightsDirtyFrames = MaxFramesInFlight;
 }
 
 void Renderer::destroyRenderer() {

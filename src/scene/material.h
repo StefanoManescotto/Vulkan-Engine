@@ -16,9 +16,12 @@ struct GPUMaterial {
     uint32_t emissiveTexIndex = 0;
     float emissiveFactor = 0.0;
     uint32_t aoTexIndex = 0;
+    uint32_t alphaMode = 0;
+    float alphaCutoff = 0.0;
 };
 
 struct Material {
     uint32_t gpuMatIndex = 0;
     uint32_t pipelineIndex;
+    bool isTransparent = false;
 };

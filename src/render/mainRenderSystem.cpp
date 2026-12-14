@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/fwd.hpp>
+#include <glm/glm.hpp>
 #include <imgui/imgui.h>
 #include <vulkan/vulkan_core.h>
 
@@ -26,12 +27,12 @@ struct FrameConstant {
     uint64_t renderItemsAddress;
 };
 
-void MainRenderSystem::render(MainRenderContext &ctx){}
-
-void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorage,  PipelineManager& pManager) {
+void MainRenderSystem::render(MainRenderContext& ctx, TextureStorage &texStorage,  PipelineManager& pManager) {
     std::vector<DrawItem> drawItems;
+    std::vector<DrawItem> blendItems;
+
     Scene& scene = *ctx.scene;
-// Push root nodes to render stack
+    // Push root nodes to render stack
 
     m_nodeRenderStack.clear();
     Frustum cameraFrustum = scene.camera.getFrustum();
@@ -60,15 +61,21 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
             }
             for(SubMesh &subMesh : mesh.subMeshes) {
                 m_lastDrawsCount += subMesh.indexCount;
-                drawItems.push_back( DrawItem {
+                DrawItem drawItem = {
                     .pipelineId = scene.materials[subMesh.materialId - 1].pipelineIndex,
                     .materialIndex = subMesh.materialId - 1,
                     .indexCount = static_cast<uint32_t>(subMesh.indexCount),
                     .firstIndex = static_cast<uint32_t>(subMesh.indexStart),
                     .vertexOffset = static_cast<int32_t>(subMesh.vertexStart),
                     .wvp = wvp,
-                    .worldMatrix = matWorld
-                });
+                    .worldMatrix = matWorld,
+                    .distanceToCamera = glm::length(scene.camera.transform.getPosition() - glm::vec3(matWorld[3]))
+                };
+                if(scene.materials[subMesh.materialId - 1].isTransparent) {
+                    blendItems.push_back(drawItem);
+                } else {
+                    drawItems.push_back( drawItem);
+                }
             }
         }
 
@@ -84,22 +91,31 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
         return a.pipelineId < b.pipelineId;
     });
 
+    std::stable_sort(blendItems.begin(), blendItems.end(), [](const DrawItem& a, const DrawItem& b) {
+        return a.distanceToCamera > b.distanceToCamera;
+    });
+
     uint32_t drawIndex = 0;
-    for (const DrawItem& d : drawItems) {
-        ctx.indirectDrawPtr[drawIndex] = VkDrawIndexedIndirectCommand {
-            .indexCount    = d.indexCount,
-            .instanceCount = 1,
-            .firstIndex    = d.firstIndex,
-            .vertexOffset  = d.vertexOffset,
-            .firstInstance = drawIndex
-        };
-        ctx.renderItemPtr[drawIndex] = RenderItem {
-            .wvp           = d.wvp,
-            .worldMatrix   = d.worldMatrix,
-            .materialIndex = d.materialIndex
-        };
-        drawIndex++;
-    }
+    auto packDraws = [&](const std::vector<DrawItem>& drawItemList) {
+        for (const auto &d : drawItemList) {
+            ctx.indirectDrawPtr[drawIndex] = VkDrawIndexedIndirectCommand {
+                .indexCount    = d.indexCount,
+                .instanceCount = 1,
+                .firstIndex    = d.firstIndex,
+                .vertexOffset  = d.vertexOffset,
+                .firstInstance = drawIndex
+            };
+            ctx.renderItemPtr[drawIndex] = RenderItem {
+                .wvp           = d.wvp,
+                .worldMatrix   = d.worldMatrix,
+                .materialIndex = d.materialIndex
+            };
+            drawIndex++;
+        }
+    };
+
+    packDraws(drawItems);
+    packDraws(blendItems);
 
     GPUImageSystem::transitionLayout(*ctx.colorImage, ctx.cmd, VK_PIPELINE_STAGE_NONE, 0, 
         VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
@@ -175,31 +191,44 @@ void MainRenderSystem::render2(MainRenderContext& ctx, TextureStorage &texStorag
         GPUBuffer &idxBuffer = ctx.buffers->buffers[ctx.buffers->indexBufferId - 1];
         vkCmdBindIndexBuffer(ctx.cmd, idxBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
 
-        size_t i = 0;
         uint32_t currentPipelineId = -1;
         Pipeline* currentPipeline;
-        while(i < drawItems.size()){
-            if(drawItems[i].pipelineId != currentPipelineId) {
-                currentPipeline = &pManager.getPipeline(drawItems[i].pipelineId);
-                vkCmdBindPipeline(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->handle);
-                currentPipelineId = drawItems[i].pipelineId;
-            }
 
-            uint32_t drawStart = i;
-            while(i < drawItems.size() && drawItems[i].pipelineId == currentPipelineId) i++;
-            uint32_t drawCount = i - drawStart;
+        uint32_t globalOffset = 0;
+        auto submitDraws = [&](const std::vector<DrawItem>& list) {
+            uint32_t idx = 0;
+            while (idx < list.size()) {
+                uint32_t batchStart = idx;
+                uint32_t targetPipelineId = list[idx].pipelineId;
 
-            vkCmdBindDescriptorSets(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->pipelineLayout, 0, 1,
+                if (targetPipelineId != currentPipelineId) {
+                    currentPipeline = &pManager.getPipeline(targetPipelineId);
+                    vkCmdBindPipeline(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->handle);
+                    currentPipelineId = targetPipelineId;
+                }
+
+                while (idx < list.size() && list[idx].pipelineId == targetPipelineId) idx++;
+
+                uint32_t drawCount = idx - batchStart;
+                VkDeviceSize byteOffset = (globalOffset + batchStart) * sizeof(VkDrawIndexedIndirectCommand);
+
+                vkCmdBindDescriptorSets(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->pipelineLayout, 0, 1,
                                         &texStorage.globalDescSet, 0, nullptr);
-            ctx.cameraSet->bind(ctx.cmd,  VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->pipelineLayout, 1);
+                ctx.cameraSet->bind(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, currentPipeline->pipelineLayout, 1);
 
-            vkCmdPushConstants(ctx.cmd, pManager.getPipeline(currentPipelineId).pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 
-                0, sizeof(FrameConstants), &frameConsts);
+                vkCmdPushConstants(ctx.cmd, currentPipeline->pipelineLayout,
+                    VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                    0, sizeof(FrameConstants), &frameConsts);
 
-            vkCmdDrawIndexedIndirect(ctx.cmd, ctx.indirectDrawBuffer->buffer, drawStart * sizeof(VkDrawIndexedIndirectCommand), drawCount, sizeof(VkDrawIndexedIndirectCommand));
-        }
+                vkCmdDrawIndexedIndirect(ctx.cmd, ctx.indirectDrawBuffer->buffer, byteOffset, drawCount, sizeof(VkDrawIndexedIndirectCommand));
+            }
+            globalOffset += static_cast<uint32_t>(list.size());
+        };
+
+        submitDraws(drawItems);
+        submitDraws(blendItems);
     }
-    // guiManager.render(ctx.cmd);
+
     // end dynamic rendering
     vkCmdEndRendering(ctx.cmd);
 }

@@ -12,7 +12,6 @@ struct Scene {
     std::vector<Material> materials;
     std::vector<GPULight> gpuLights;
     std::vector<GPUMaterial> gpuMaterials;
-    uint32_t lightsDirtyFrames = 0; // TODO: remove it from here
     MeshContainer meshContainer;
     NodeWorld nodeWorld;
     

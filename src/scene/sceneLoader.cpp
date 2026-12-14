@@ -5,7 +5,6 @@
 #include "sceneLoader.h"
 
 #include "render/renderer.h"
-#include "scene/gpuLight.h"
 #include "scene/lightSystem.h"
 #include "scene/material.h"
 #include "tiny_gltf_v3.h"
@@ -28,7 +27,6 @@
 #include "scene/meshSystem.h"
 #include "vk/GPUImage.h"
 #include "vk/gpuBuffer.h"
-// #include "scene/material.h"
 
 namespace SceneLoader {
     void initData(VulkanCtx &ctx, CommandContext &cmd, Scene &sceneObjs, TextureStorage &texStorage, size_t vertexBufferBytes, size_t indexBufferBytes) {
@@ -229,7 +227,7 @@ namespace SceneLoader {
     Scene loadScene(VulkanCtx& ctx, Renderer& renderer, std::filesystem::path path, GPUBufferVec& GPUBuffers) {
         Scene scene {};
         // TODO: add check if memory is enough
-        constexpr size_t vertexBufferBytes2 = 128 * 1024 * 1024; // 64MB
+        constexpr size_t vertexBufferBytes2 = 128 * 1024 * 1024; // 128MB
         constexpr size_t indexBufferBytes2 = 32 * 1024 * 1024; // 32MB
 
 
@@ -288,8 +286,6 @@ namespace SceneLoader {
         GPUBuffers.buffers.push_back(matBuffer);
         GPUBuffers.matBufferId = GPUBuffers.buffers.size();
         gpuBuffer::mapCopyBufferData(ctx.allocator, matBuffer, 0, scene.gpuMaterials.data(), matDataBytes);
-
-        scene.lightsDirtyFrames = 2; // HACK: this should not be here...
 
         return scene;
     }

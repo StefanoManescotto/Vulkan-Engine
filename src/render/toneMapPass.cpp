@@ -57,7 +57,7 @@ void ToneMapPass::render(PipelineManager& pManager, ToneMapContext& ctx) {
         {0.52f,  // red
         0.12f,  // green
         0.55f,  // blue
-        1.0f}   // alpha
+        1.0f }   // alpha
     }};
 
     VkRenderingAttachmentInfo colorAttachInfo {

@@ -3,6 +3,7 @@
 #include "pipeline.h"
 #include "render/shaderManager.h"
 
+#include <set>
 #include <unordered_map>
 #include <vector>
 #include <vulkan/vulkan_core.h>
@@ -19,20 +20,29 @@ struct PipelineKey {
 
     bool enableBlending = false;
     bool enableDepthTest = true;
+    bool enableDepthWrite = true;
+    bool enableCullMode = true;
 
     bool operator==(const PipelineKey& other) const {
         bool shaderEqual = false;
-        for(Shader s : shaders){ // HACK: this doesn't work
+        for(Shader s : shaders){
             for(Shader s2 : other.shaders){
-                shaderEqual |= (s2 == s);
+                if(s == s2) {
+                    shaderEqual = true;
+                    break;
+                }
             }
+            if(!shaderEqual) return false;
+            shaderEqual = false;
         }
-        return shaderEqual &&
+        return
             colorAttachmentFormat == other.colorAttachmentFormat &&
             depthAttachmentFormat == other.depthAttachmentFormat &&
             enableBlending == other.enableBlending &&
             enableDepthTest == other.enableDepthTest &&
-            pLayout == other.pLayout;
+            pLayout == other.pLayout &&
+            enableDepthWrite == other.enableDepthWrite &&
+            enableCullMode == other.enableCullMode;
     }
 };
 
@@ -157,6 +167,7 @@ public:
 
 private:
     std::vector<Pipeline> m_pipelines;
+    std::set<VkPipelineLayout> m_layouts;
     std::unordered_map<PipelineKey, uint32_t, PipelineKeyHash> m_lookup;
     VkDevice m_device = nullptr;
     ShaderManager shaderManager;

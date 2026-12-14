@@ -8,7 +8,6 @@
 #include <vulkan/vulkan_core.h>
 
 #include "render/frameLayout.h"
-// #include "render/toneMapPass.h"
 #include "render/imguiPass.h"
 #include "render/toneMapPass.h"
 #include "scene/imGuiManager.h"
@@ -78,6 +77,7 @@ public:
     void recreateSwapchain();
 
     void clearTextureStorage();
+    void reloadLights();
 
     void destroyRenderer();
 private:
@@ -85,7 +85,6 @@ private:
     uint64_t nextSignalValue = MaxFramesInFlight + 1;
     uint64_t frameIndex = 0;
 
-    // MainRenderContext ctx;
     MainRenderSystem m_mainRenderSystem;
     ToneMapPass m_tonePass;
     ImGuiPass m_guiPass;
@@ -104,6 +103,7 @@ private:
     Swapchain swapchain;
     SwapchainConfig config;
     bool requireSwapchainRecreate = false;
+    uint32_t m_lightsDirtyFrames = 0;
 
     ShaderManager m_shaderManager;
     PipelineManager m_pipelineManager;
