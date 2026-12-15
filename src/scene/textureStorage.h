@@ -1,12 +1,9 @@
-//
-// Created by stefano on 12/09/26.
-//
-
 #pragma once
 
 #include <vector>
 #include <vulkan/vulkan_core.h>
-#include "vk/GPUImage.h"
+
+struct GPUImage;
 
 struct TextureStorage {
     std::vector<GPUImage> gpuImages;

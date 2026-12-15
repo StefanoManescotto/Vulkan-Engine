@@ -1,6 +1,3 @@
-//
-// Created by stefano on 24/07/26.
-//
 #pragma once
 
 #include <vector>

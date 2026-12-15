@@ -14,7 +14,7 @@ void ToneMapPass::init(const Device* device, ShaderManager& sManager, PipelineMa
     samplerInfo.minFilter = VK_FILTER_LINEAR;
     samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    vkCreateSampler(device->handle(), &samplerInfo, nullptr, &sceneSampler);
+    vkCreateSampler(device->handle(), &samplerInfo, nullptr, &m_sceneSampler);
 
     VkPipelineLayout pLayout;
 
@@ -101,7 +101,7 @@ void ToneMapPass::render(PipelineManager& pManager, ToneMapContext& ctx) {
 
         vkCmdBindPipeline(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tonePipeline.handle);
 
-        ctx.ds->updateTextureDescriptors(0, ctx.sceneImage, &sceneSampler, 1);
+        ctx.ds->updateTextureDescriptors(0, ctx.sceneImage, &m_sceneSampler, 1);
         vkCmdBindDescriptorSets(ctx.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tonePipeline.pipelineLayout, 0, 1,
                                 &ctx.ds->getDescriptorSet(), 0, nullptr);
         vkCmdDraw(ctx.cmd, 3, 1, 0, 0);
@@ -111,5 +111,5 @@ void ToneMapPass::render(PipelineManager& pManager, ToneMapContext& ctx) {
 }
 
 void ToneMapPass::destroyRenderSystem(){
-    vkDestroySampler(m_device, sceneSampler, nullptr);
+    vkDestroySampler(m_device, m_sceneSampler, nullptr);
 }

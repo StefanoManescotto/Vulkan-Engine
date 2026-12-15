@@ -1,6 +1,3 @@
-//
-// Created by stefano on 25/07/26.
-//
 #pragma once
 
 #include <volk.h>
@@ -9,7 +6,6 @@ class Device {
 public:
   Device() = default;
   ~Device();
-
   Device(const Device &) = delete;
   Device &operator=(const Device &) = delete;
 

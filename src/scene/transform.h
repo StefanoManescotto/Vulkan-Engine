@@ -1,12 +1,5 @@
-//
-// Created by stefano on 04/08/26.
-//
-
 #pragma once
 
-#include <glm/ext/matrix_transform.hpp>
-#include <glm/fwd.hpp>
-#include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 class Transform {

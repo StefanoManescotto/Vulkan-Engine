@@ -1,7 +1,3 @@
-//
-// Created by stefano on 28/07/26.
-//
-
 #pragma once
 
 #include <array>
@@ -10,17 +6,13 @@
 #include "render/frameLayout.h"
 #include "render/imguiPass.h"
 #include "render/toneMapPass.h"
-#include "scene/imGuiManager.h"
-#include "scene/nodeWorld.h"
 #include "scene/textureStorage.h"
 #include "vk/commandContext.h"
 #include "vk/descSet.h"
 #include "vk/device.h"
 #include "render/mainRenderSystem.h"
-#include "shaderManager.h"
-#include "vk/gpuBuffer.h"
-#include "vk/swapchain.h"
 
+#include "vk/swapchain.h"
 #include "volk.h"
 
 class Window;
@@ -62,18 +54,22 @@ class Renderer {
 public:
     Renderer() = default;
 
+    Renderer(const Renderer &) = delete;
+    Renderer &operator=(const Renderer &) = delete;
+
     void init(const Device* device, const VmaAllocator* allocator, const Window* window, size_t maxNodes);
     // const PipelineManager& getPipelineManager() const { return m_pipelineManager; }
 
     void renderFrame(const Window* window, Scene &scene, GPUBufferVec &buffers, ImGuiManager& guiManager);
     
     // TODO: make these const
-    CommandContext& getCommandContext() { return cmdContext; }
-    TextureStorage& getTextureStorage() { return m_texStorage; }
-    PipelineManager& getPipelineManager() { return m_pipelineManager; }
-    ShaderManager& getShaderManager() { return m_shaderManager; }
-    FrameLayout& getFrameLayout() { return m_frameLayout; }
-    Swapchain& getSwapchain() { return swapchain; }
+    [[nodiscard]] CommandContext& getCommandContext() { return m_cmdContext; }
+    [[nodiscard]] TextureStorage& getTextureStorage() { return m_texStorage; }
+    [[nodiscard]] PipelineManager& getPipelineManager() { return m_pipelineManager; }
+    [[nodiscard]] ShaderManager& getShaderManager() { return m_shaderManager; }
+    [[nodiscard]] FrameLayout& getFrameLayout() { return m_frameLayout; }
+    [[nodiscard]] Swapchain& getSwapchain() { return m_swapchain; }
+
     void recreateSwapchain();
 
     void clearTextureStorage();
@@ -82,8 +78,8 @@ public:
     void destroyRenderer();
 private:
     constexpr static uint32_t MaxFramesInFlight { 2 };
-    uint64_t nextSignalValue = MaxFramesInFlight + 1;
-    uint64_t frameIndex = 0;
+    uint64_t m_nextSignalValue = MaxFramesInFlight + 1;
+    uint64_t m_frameIndex = 0;
 
     MainRenderSystem m_mainRenderSystem;
     ToneMapPass m_tonePass;
@@ -94,15 +90,15 @@ private:
 
     std::vector<std::pair<Node *, glm::mat4>> m_nodeRenderStack;
     std::array<FrameResources, MaxFramesInFlight> m_frameResources;
-    FrameResources currentFrameRes;
-    VkSemaphore timelineSemaphore = nullptr;
-    CommandContext cmdContext;
+    FrameResources m_currentFrameRes;
+    VkSemaphore m_timelineSemaphore = nullptr;
+    CommandContext m_cmdContext;
     TextureStorage m_texStorage;
     FrameLayout m_frameLayout;
 
-    Swapchain swapchain;
-    SwapchainConfig config;
-    bool requireSwapchainRecreate = false;
+    Swapchain m_swapchain;
+    SwapchainConfig m_config;
+    bool m_requireSwapchainRecreate = false;
     uint32_t m_lightsDirtyFrames = 0;
 
     ShaderManager m_shaderManager;

@@ -4,7 +4,7 @@
 
 #include "render/renderer.h"
 
-#include <alloca.h>
+// #include <alloca.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <imgui/imgui_internal.h>
 #include <stdexcept>
@@ -34,15 +34,15 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
 
     m_pipelineManager.init(device->handle());
 
-    swapchain.create(m_device->handle(), m_device->getPhysicalDevice(), *allocator);
-    swapchain.createSwapchain(window->getSurface(), config);
+    m_swapchain.create(m_device->handle(), m_device->getPhysicalDevice(), *allocator);
+    m_swapchain.createSwapchain(window->getSurface(), m_config);
 
-    cmdContext.init(m_device->handle(), m_device->getGraphicsQueue(), m_device->getGraphicsQueueIndex());
+    m_cmdContext.init(m_device->handle(), m_device->getGraphicsQueue(), m_device->getGraphicsQueueIndex());
 
     initImages();
 
     FrameResources& res = m_frameResources[0];
-    if (!m_device->supportSwapchainFormat(config.imageFormat)) {
+    if (!m_device->supportSwapchainFormat(m_config.imageFormat)) {
         throw std::runtime_error("Requested swapchain format is not supported by the surface");
     }
     if (!m_device->supportFormat(res.depthImage.config.format, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)) {
@@ -82,12 +82,12 @@ void Renderer::init(const Device* device, const VmaAllocator* allocator, const W
 
 void Renderer::initImages() {
     GPUImageConfig imgConfig;
-    imgConfig.extent = swapchain.getSwapchainExtent();
+    imgConfig.extent = m_swapchain.getSwapchainExtent();
     VulkanCtx ctx = {.device = m_device->handle(), .allocator = *m_allocator};
     for (FrameResources& res : m_frameResources) {
-        GPUImageSystem::allocateImage(ctx, GPUImageConfig::ColorAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_R16G16B16A16_SFLOAT), res.geometryImage);
-        GPUImageSystem::allocateImage(ctx, GPUImageConfig::ColorAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_B8G8R8A8_SRGB), res.colorImage);
-        GPUImageSystem::allocateImage(ctx, GPUImageConfig::DepthAttachment(swapchain.getSwapchainExtent(), VK_FORMAT_D32_SFLOAT), res.depthImage);
+        GPUImageSystem::allocateImage(ctx, GPUImageConfig::ColorAttachment(m_swapchain.getSwapchainExtent(), VK_FORMAT_R16G16B16A16_SFLOAT), res.geometryImage);
+        GPUImageSystem::allocateImage(ctx, GPUImageConfig::ColorAttachment(m_swapchain.getSwapchainExtent(), VK_FORMAT_B8G8R8A8_SRGB), res.colorImage);
+        GPUImageSystem::allocateImage(ctx, GPUImageConfig::DepthAttachment(m_swapchain.getSwapchainExtent(), VK_FORMAT_D32_SFLOAT), res.depthImage);
     }
 }
 
@@ -117,7 +117,7 @@ bool Renderer::createIndirectDrawBuffers(size_t maxNodes) {
 }
 
 bool Renderer::beginFrame(const Window* window) {
-    if (requireSwapchainRecreate) {
+    if (m_requireSwapchainRecreate) {
         uint32_t width = window->getWidth();
         uint32_t height = window->getHeight();
         if (width == 0 || height == 0) {
@@ -127,38 +127,38 @@ bool Renderer::beginFrame(const Window* window) {
         vkDeviceWaitIdle(m_device->handle());
         destroySyncResourcesImages();
 
-        config.configExtent = { .width = width, .height = height };
-        swapchain.recreateSwapchain(window->getSurface(), config);
-        requireSwapchainRecreate = false;
+        m_config.configExtent = { .width = width, .height = height };
+        m_swapchain.recreateSwapchain(window->getSurface(), m_config);
+        m_requireSwapchainRecreate = false;
         initImages();
     }
     
-    const uint32_t frameResIndex = frameIndex++ % MaxFramesInFlight;
-    const uint64_t signalValue = nextSignalValue++;
+    const uint32_t frameResIndex = m_frameIndex++ % MaxFramesInFlight;
+    const uint64_t signalValue = m_nextSignalValue++;
     const uint64_t waitValue = signalValue - MaxFramesInFlight;
 
     VkSemaphoreWaitInfo waitInfo {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO,
         .semaphoreCount = 1,
-        .pSemaphores = &timelineSemaphore,
+        .pSemaphores = &m_timelineSemaphore,
         .pValues = &waitValue
     };
     vkWaitSemaphores(m_device->handle(), &waitInfo, UINT64_MAX);
 
-    currentFrameRes = m_frameResources[frameResIndex];
-    currentFrameRes.signalValue = signalValue;
-    vkResetCommandPool(m_device->handle(), currentFrameRes.commandPool, 0);
+    m_currentFrameRes = m_frameResources[frameResIndex];
+    m_currentFrameRes.signalValue = signalValue;
+    vkResetCommandPool(m_device->handle(), m_currentFrameRes.commandPool, 0);
     
-    VkSemaphore imageAcquireSemaphore = currentFrameRes.imageAcquiredSemaphore;
-    VkResult acquireResult = vkAcquireNextImageKHR(m_device->handle(), swapchain.handle(), UINT64_MAX, imageAcquireSemaphore, VK_NULL_HANDLE,
-                                                    &currentFrameRes.imageIndex);
+    VkSemaphore imageAcquireSemaphore = m_currentFrameRes.imageAcquiredSemaphore;
+    VkResult acquireResult = vkAcquireNextImageKHR(m_device->handle(), m_swapchain.handle(), UINT64_MAX, imageAcquireSemaphore, VK_NULL_HANDLE,
+                                                    &m_currentFrameRes.imageIndex);
 
     // handle resize and out-of-date images, may need swapchain recreate
     if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR) {
-        requireSwapchainRecreate = true;
+        m_requireSwapchainRecreate = true;
         return false;
     } else if (acquireResult == VK_SUBOPTIMAL_KHR) {
-        requireSwapchainRecreate = true;
+        m_requireSwapchainRecreate = true;
     }
 
     return true;
@@ -167,7 +167,7 @@ bool Renderer::beginFrame(const Window* window) {
 void Renderer::endFrame() {
     VkSemaphoreSubmitInfo imageAcquireWaitInfo {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-        .semaphore = currentFrameRes.imageAcquiredSemaphore,
+        .semaphore = m_currentFrameRes.imageAcquiredSemaphore,
         .stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT // wait before drawing to image
     };
 
@@ -176,20 +176,20 @@ void Renderer::endFrame() {
         {
             // render work completion signal
             .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-            .semaphore = swapchain.getRenderSemaphore(currentFrameRes.imageIndex),
+            .semaphore = m_swapchain.getRenderSemaphore(m_currentFrameRes.imageIndex),
             .stageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT
         },
         {
             // entire frame is completed (timeline)
             .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-            .semaphore = timelineSemaphore,
-            .value = currentFrameRes.signalValue,
+            .semaphore = m_timelineSemaphore,
+            .value = m_currentFrameRes.signalValue,
             .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT
         }
     };
     VkCommandBufferSubmitInfo cmdSubmitInfo {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
-        .commandBuffer = currentFrameRes.commandBuffer,
+        .commandBuffer = m_currentFrameRes.commandBuffer,
     };
     VkSubmitInfo2 submitInfo {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
@@ -206,16 +206,16 @@ void Renderer::endFrame() {
     VkPresentInfoKHR presentInfo{
         .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
         .waitSemaphoreCount = 1,
-        .pWaitSemaphores = swapchain.getPRenderSemaphore(currentFrameRes.imageIndex), // render work completed semaphore
+        .pWaitSemaphores = m_swapchain.getPRenderSemaphore(m_currentFrameRes.imageIndex), // render work completed semaphore
         .swapchainCount = 1,
-        .pSwapchains = swapchain.pHandle(),
-        .pImageIndices = &currentFrameRes.imageIndex,
+        .pSwapchains = m_swapchain.pHandle(),
+        .pImageIndices = &m_currentFrameRes.imageIndex,
         .pResults = nullptr
     };
 
     VkResult presentResult = vkQueuePresentKHR(m_device->getGraphicsQueue(), &presentInfo);
     if(presentResult == VK_SUBOPTIMAL_KHR){
-        requireSwapchainRecreate = true;
+        m_requireSwapchainRecreate = true;
     }
 }
 
@@ -223,12 +223,12 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
     if (!beginFrame(window)) {
         return;
     }
-    gpuBuffer::mapCopyBufferData(*m_allocator, currentFrameRes.cameraBuffer, 0, 
+    gpuBuffer::mapCopyBufferData(*m_allocator, m_currentFrameRes.cameraBuffer, 0, 
         glm::value_ptr(scene.camera.transform.getPosition()), sizeof(glm::vec3));
 
     if(m_lightsDirtyFrames){
         const size_t lightsDataBytes = scene.gpuLights.size() * sizeof(GPULight);
-        gpuBuffer::mapCopyBufferData(*m_allocator, currentFrameRes.lightsBuffer, 0, 
+        gpuBuffer::mapCopyBufferData(*m_allocator, m_currentFrameRes.lightsBuffer, 0, 
             scene.gpuLights.data(), lightsDataBytes);
         m_lightsDirtyFrames--;
     }
@@ -237,43 +237,43 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
         .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
     };
-    vkBeginCommandBuffer(currentFrameRes.commandBuffer, &cmdBeginInfo);
+    vkBeginCommandBuffer(m_currentFrameRes.commandBuffer, &cmdBeginInfo);
 
     MainRenderContext mainRenderCtx {
-        .cmd = currentFrameRes.commandBuffer,
-        .extent = swapchain.getSwapchainExtent(),
+        .cmd = m_currentFrameRes.commandBuffer,
+        .extent = m_swapchain.getSwapchainExtent(),
         
         .scene = &scene,
 
-        .colorImage = &currentFrameRes.geometryImage,
-        .depthImage = &currentFrameRes.depthImage,
+        .colorImage = &m_currentFrameRes.geometryImage,
+        .depthImage = &m_currentFrameRes.depthImage,
 
-        .indirectDrawPtr = currentFrameRes.indirectDrawPtr,
-        .renderItemPtr = currentFrameRes.renderItemPtr,
+        .indirectDrawPtr = m_currentFrameRes.indirectDrawPtr,
+        .renderItemPtr = m_currentFrameRes.renderItemPtr,
 
         .buffers = &buffers,
-        .renderItemBuffer = &currentFrameRes.renderItemBuffer,
-        .indirectDrawBuffer = &currentFrameRes.indirectDrawBuffer,
+        .renderItemBuffer = &m_currentFrameRes.renderItemBuffer,
+        .indirectDrawBuffer = &m_currentFrameRes.indirectDrawBuffer,
         
-        .lightsBuffer = &currentFrameRes.lightsBuffer,
+        .lightsBuffer = &m_currentFrameRes.lightsBuffer,
 
-        .cameraSet = &currentFrameRes.cameraSet,
+        .cameraSet = &m_currentFrameRes.cameraSet,
     };
     m_mainRenderSystem.render(mainRenderCtx, m_texStorage, m_pipelineManager);
 
     ToneMapContext toneContext {
-        .cmd = currentFrameRes.commandBuffer,
-        .extent = swapchain.getSwapchainExtent(),
-        .colorImage = &currentFrameRes.colorImage,
-        .sceneImage = &currentFrameRes.geometryImage,
-        .ds = &currentFrameRes.ds
+        .cmd = m_currentFrameRes.commandBuffer,
+        .extent = m_swapchain.getSwapchainExtent(),
+        .colorImage = &m_currentFrameRes.colorImage,
+        .sceneImage = &m_currentFrameRes.geometryImage,
+        .ds = &m_currentFrameRes.ds
     };
     m_tonePass.render(m_pipelineManager, toneContext);
 
     GuiPassCtx guiCtx {
-        .cmd = currentFrameRes.commandBuffer,
-        .extent = swapchain.getSwapchainExtent(),
-        .colorImage = &currentFrameRes.colorImage,
+        .cmd = m_currentFrameRes.commandBuffer,
+        .extent = m_swapchain.getSwapchainExtent(),
+        .colorImage = &m_currentFrameRes.colorImage,
         .guiManager = &guiManager,
         .scene = &scene,
         .nDraws = m_mainRenderSystem.getDrawsCount()
@@ -291,7 +291,7 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
             .dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT,
             .oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
             .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-            .image = currentFrameRes.colorImage.image,
+            .image = m_currentFrameRes.colorImage.image,
             .subresourceRange {
                 .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
                 .baseMipLevel = 0,
@@ -308,7 +308,7 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
             .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
             .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
             .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            .image = swapchain.getSwapchainImage(currentFrameRes.imageIndex),
+            .image = m_swapchain.getSwapchainImage(m_currentFrameRes.imageIndex),
             .subresourceRange {
                 .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
                 .baseMipLevel = 0,
@@ -324,10 +324,10 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
         .imageMemoryBarrierCount = 2,
         .pImageMemoryBarriers = barriers
     };
-    vkCmdPipelineBarrier2(currentFrameRes.commandBuffer, &presentDepInfo);
+    vkCmdPipelineBarrier2(m_currentFrameRes.commandBuffer, &presentDepInfo);
 
-    VkExtent2D extent = swapchain.getSwapchainExtent();
-    GPUImageSystem::copyImageToImage(currentFrameRes.commandBuffer, currentFrameRes.colorImage.image, swapchain.getSwapchainImage(currentFrameRes.imageIndex),
+    VkExtent2D extent = m_swapchain.getSwapchainExtent();
+    GPUImageSystem::copyImageToImage(m_currentFrameRes.commandBuffer, m_currentFrameRes.colorImage.image, m_swapchain.getSwapchainImage(m_currentFrameRes.imageIndex),
                             extent, extent);
 
     VkImageMemoryBarrier2 presentBarrier = {
@@ -339,7 +339,7 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
         .dstAccessMask = 0,
         .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-        .image = swapchain.getSwapchainImage(currentFrameRes.imageIndex),
+        .image = m_swapchain.getSwapchainImage(m_currentFrameRes.imageIndex),
         .subresourceRange {
             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
             .baseMipLevel = 0,
@@ -353,9 +353,9 @@ void Renderer::renderFrame(const Window* window, Scene& scene, GPUBufferVec& buf
         .imageMemoryBarrierCount = 1,
         .pImageMemoryBarriers = &presentBarrier
     };
-    vkCmdPipelineBarrier2(currentFrameRes.commandBuffer, &presentDepInfo);
+    vkCmdPipelineBarrier2(m_currentFrameRes.commandBuffer, &presentDepInfo);
 
-    vkEndCommandBuffer(currentFrameRes.commandBuffer);
+    vkEndCommandBuffer(m_currentFrameRes.commandBuffer);
 
     endFrame();
 }
@@ -394,7 +394,7 @@ void Renderer::createSyncResources() {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
         .pNext = &semaphoreTypeInfo
     };
-    if (vkCreateSemaphore(m_device->handle(), &timelineSemaphoreInfo, nullptr, &timelineSemaphore) != VK_SUCCESS) {
+    if (vkCreateSemaphore(m_device->handle(), &timelineSemaphoreInfo, nullptr, &m_timelineSemaphore) != VK_SUCCESS) {
         throw std::runtime_error("Unable to create the timeline semaphore");
     }
 
@@ -430,7 +430,7 @@ void Renderer::createSyncResources() {
 }
 
 void Renderer::recreateSwapchain() {
-    requireSwapchainRecreate = true;
+    m_requireSwapchainRecreate = true;
 }
 
 void Renderer::clearTextureStorage() {
@@ -462,11 +462,11 @@ void Renderer::destroyRenderer() {
     vkDestroyDescriptorSetLayout(m_device->handle(), m_texStorage.globalDSLayout, nullptr);
     clearTextureStorage();
 
-    cmdContext.destroy();
+    m_cmdContext.destroy();
 
     // frame / sync object cleanup
-    if (timelineSemaphore) {
-        vkDestroySemaphore(m_device->handle(), timelineSemaphore, nullptr);
+    if (m_timelineSemaphore) {
+        vkDestroySemaphore(m_device->handle(), m_timelineSemaphore, nullptr);
     }
 
     for (auto& res : m_frameResources) {
@@ -497,7 +497,7 @@ void Renderer::destroyRenderer() {
     m_pipelineManager.destroyPipelines();
     m_shaderManager.destroyShaders();
 
-    swapchain.destroySwapchain();
+    m_swapchain.destroySwapchain();
 }
 
 void Renderer::destroySyncResourcesImages() {

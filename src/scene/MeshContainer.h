@@ -1,13 +1,11 @@
-//
-// Created by stefano on 11/09/26.
-//
-
 #pragma once
+
 #include <cfloat>
 #include <fmt/base.h>
 #include <string>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+
 #include "camera.h"
 
 struct BoundingBox {

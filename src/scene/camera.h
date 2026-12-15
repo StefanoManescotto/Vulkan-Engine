@@ -82,7 +82,7 @@ Camera();
 
     glm::mat4 view;
     glm::mat4 projection;
-    glm::vec3 front = glm::vec3(0.0f, 0.0f, -1.0f);;
+    glm::vec3 front = glm::vec3(0.0f, 0.0f, -1.0f);
     glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
 
     // void moveCamera(CameraMovement movement, float deltaTime);
@@ -93,5 +93,5 @@ Camera();
 
 private:
     Frustum m_frustum;
-    glm ::vec3 eulerAngles = glm::vec3(0.0f, 0.0f, 0.0f);
+    glm ::vec3 m_eulerAngles = glm::vec3(0.0f, 0.0f, 0.0f);
 };

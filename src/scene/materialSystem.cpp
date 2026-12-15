@@ -1,7 +1,3 @@
-//
-// Created by stefano on 17/09/26.
-//
-
 #include "materialSystem.h"
 #include "render/renderer.h"
 #include "scene/material.h"

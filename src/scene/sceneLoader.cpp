@@ -1,7 +1,3 @@
-//
-// Created by stefano on 12/09/26.
-//
-
 #include "sceneLoader.h"
 
 #include "render/renderer.h"
@@ -104,7 +100,7 @@ namespace SceneLoader {
             
             fmt::print("Loading image {}/{}: {}\n", i+1, model.images_count, model.images[i].uri.data);
             
-            img.data = stbi_load(imagePath.c_str(), &img.width, &img.height, &img.channels, STBI_rgb_alpha);
+            img.data = stbi_load(imagePath.string().c_str(), &img.width, &img.height, &img.channels, STBI_rgb_alpha);
             if(!img.data) {
                 fmt::print("Failed to load image {}\n", imagePath.c_str());
             } else { // HACK: validation error without this.

@@ -1,18 +1,8 @@
-//
-// Created by stefano on 12/09/26.
-//
-
 #include "textureSystem.h"
 
-#include <cstring>
-
-#include <fmt/printf.h>
-#include <stb_image.h>
-#include <tiny_gltf_v3.h>
 #include <vulkan/vulkan_core.h>
 
 #include "scene/image.h"
-#include "vk/GPUImage.h"
 #include "vk/commandContext.h"
 #include "textureStorage.h"
 #include "vk/VulkanContext.h"

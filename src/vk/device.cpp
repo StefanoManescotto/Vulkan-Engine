@@ -1,7 +1,3 @@
-//
-// Created by stefano on 25/07/26.
-//
-
 #include "device.h"
 
 #include <stdexcept>

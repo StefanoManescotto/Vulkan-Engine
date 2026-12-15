@@ -1,7 +1,8 @@
-#include "vk/GPUImage.h"
 #include <vector>
 #include <volk.h>
 #include <vulkan/vulkan_core.h>
+
+struct GPUImage;
 
 struct DescriptorConfig {
     VkDescriptorType type;

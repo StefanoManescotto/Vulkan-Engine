@@ -1,14 +1,14 @@
-//
-// Created by stefano on 12/09/26.
-//
-
 #pragma once
-#include <tiny_gltf_v3.h>
 
-#include "image.h"
-#include "textureStorage.h"
-#include "vk/VulkanContext.h"
-#include "vk/commandContext.h"
+#include <tiny_gltf_v3.h>
+#include <vector>
+#include <volk.h>
+
+struct VulkanCtx;
+class CommandContext;
+struct TextureStorage;
+struct Image;
+struct Texture;
 
 namespace TextureSystem {
     std::vector<uint32_t> loadGPUImages(VulkanCtx &ctx, CommandContext& cmdContext, TextureStorage &texStorage, std::vector<Image>& images);

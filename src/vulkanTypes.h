@@ -3,8 +3,8 @@
 #include <volk.h>
 #include <vulkan/vulkan_core.h>
 
-#include "vk/device.h"
-#include "vk/swapchain.h"
+class Device;
+class Swapchain;
 
 struct VulkanCore {
     Device& device;

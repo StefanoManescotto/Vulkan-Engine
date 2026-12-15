@@ -1,6 +1,8 @@
-#include "tangentGenerator.h"
-#include "mikktspace.h"
+#include <mikktspace.h>
 #include <meshoptimizer.h>
+
+#include "tangentGenerator.h"
+#include "MeshContainer.h"
 
 namespace {
     std::vector<Vertex>& verts(const SMikkTSpaceContext* ctx) {

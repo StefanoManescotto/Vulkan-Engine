@@ -1,6 +1,6 @@
 #pragma once
 
-#include "volk.h"
+#include <volk.h>
 #include <vector>
 
 class DescSet;
@@ -15,8 +15,6 @@ public:
 private:
     VkDevice m_device;
 
-    size_t dsCount = 0;
-
-    std::vector<VkDescriptorSetLayoutBinding> bindings;
-    std::vector<VkDescriptorBindingFlags> flags;
+    std::vector<VkDescriptorSetLayoutBinding> m_bindings;
+    std::vector<VkDescriptorBindingFlags> m_flags;
 };

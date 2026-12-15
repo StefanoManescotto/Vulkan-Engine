@@ -1,6 +1,3 @@
-//
-// Created by stefano on 27/07/26.
-//
 #pragma once
 
 #include <cstdint>
@@ -87,5 +84,5 @@ private:
     bool m_isCursorVisible = false;
     bool m_isFulscreen = false;
 
-    VkInstance vkInstance;
+    VkInstance m_vkInstance;
 };

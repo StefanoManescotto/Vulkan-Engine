@@ -1,13 +1,12 @@
 #pragma once
 
 #include "scene/transform.h"
+
 #include <fmt/base.h>
 #include <string>
 #include <vector>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
-// #define GLM_ENABLE_EXPERIMENTAL
-// #include <glm/gtx/matrix_decompose.hpp>
 
 class Node {
 public:

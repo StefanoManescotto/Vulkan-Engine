@@ -3,6 +3,12 @@
 #include "scene/nodeWorld.h"
 #include "utils.h"
 #include "vk/swapchain.h"
+#include "scene/gpuLight.h"
+#include "scene/nodeWorld.h"
+#include "scene/scene.h"
+#include "scene/uiActions.h"
+#include "vulkanTypes.h"
+#include "vk/device.h"
 
 #include <fmt/base.h>
 #include <fmt/format.h>
@@ -123,15 +129,15 @@ void ImGuiManager::checkImGuiResult(VkResult res){
 
 void ImGuiManager::makeNodesTree(uint32_t nodeId, NodeWorld& nodeWorld) {
     Node& currentNode = nodeWorld.getNode(nodeId);
-    ImGuiTreeNodeFlags flags = treeNodeFlags;
+    ImGuiTreeNodeFlags flags = m_treeNodeFlags;
     if(!currentNode.firstChildId){
         flags |= ImGuiTreeNodeFlags_Leaf;
     }
 
     bool opened = ImGui::TreeNodeEx((void*)(uintptr_t)nodeId, flags, "%s", currentNode.name.c_str());
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-        selectedLight = nullptr;
-        selectedNode = &currentNode;
+        m_selectedLight = nullptr;
+        m_selectedNode = &currentNode;
     }
 
     if (opened) {
@@ -170,11 +176,11 @@ void ImGuiManager::beginFrame(Scene& scene, uint32_t drawsCount){
 
         int i = 1;
         for(GPULight& l : scene.gpuLights) {
-            ImGuiTreeNodeFlags flags = treeNodeFlags;
+            ImGuiTreeNodeFlags flags = m_treeNodeFlags;
             bool opened = ImGui::TreeNodeEx((void*)(uintptr_t)(i*1000), flags, "Light %d", i);
             if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-                selectedNode = nullptr;
-                selectedLight = &l;
+                m_selectedNode = nullptr;
+                m_selectedLight = &l;
             }
             if (opened)
                 ImGui::TreePop();
@@ -201,8 +207,8 @@ void ImGuiManager::beginFrame(Scene& scene, uint32_t drawsCount){
 }
 
 void ImGuiManager::manageInput() {
-    if(selectedNode != nullptr) {
-        Transform& nodeTransform = selectedNode->getTransform();
+    if(m_selectedNode != nullptr) {
+        Transform& nodeTransform = m_selectedNode->getTransform();
         glm::vec3 scale = nodeTransform.getScale();
         ImGui::DragFloat("Object Scale", &scale.x, 0.005f, 0.001f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         nodeTransform.setScale(glm::vec3(scale.x, scale.x, scale.x));
@@ -212,17 +218,17 @@ void ImGuiManager::manageInput() {
         nodeTransform.setPosition(pos);
     }
 
-    if(selectedLight != nullptr) {
-        ImGui::ColorEdit3("Material Color", &selectedLight->color.x);
+    if(m_selectedLight != nullptr) {
+        ImGui::ColorEdit3("Material Color", &m_selectedLight->color.x);
 
-        if(selectedLight->type == 0) {
-            modifyVec3(selectedLight->direction, "Direction");
+        if(m_selectedLight->type == 0) {
+            modifyVec3(m_selectedLight->direction, "Direction");
         } 
-        else if(selectedLight->type == 1) {
-            modifyVec3(selectedLight->position, "Position");
+        else if(m_selectedLight->type == 1) {
+            modifyVec3(m_selectedLight->position, "Position");
         }
         
-        float& intensity = selectedLight->intensity;
+        float& intensity = m_selectedLight->intensity;
         ImGui::DragFloat("Intensity", &intensity, 0.1f);
 
         m_uiActions->requestLightsReload();
@@ -245,5 +251,13 @@ void ImGuiManager::destroy(){
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
 
-    vkDestroyDescriptorPool(m_device, m_descriptorPool, nullptr);
+    if(m_descriptorPool != VK_NULL_HANDLE){
+        vkDestroyDescriptorPool(m_device, m_descriptorPool, nullptr);
+        m_descriptorPool = VK_NULL_HANDLE;
+    }
+}
+
+void ImGuiManager::clearSelection() {
+    m_selectedLight = nullptr;
+    m_selectedNode = nullptr;
 }

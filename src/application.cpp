@@ -21,15 +21,15 @@
 #include <fmt/printf.h>
 
 void Application::manageInputs() {
-    if (window.isKeyPressed(SDL_SCANCODE_ESCAPE)) {
-        running = false;
+    if (m_window.isKeyPressed(SDL_SCANCODE_ESCAPE)) {
+        m_running = false;
     }
 
     // Far plane
-    if(window.isKeyDown(SDL_SCANCODE_UP)){
+    if(m_window.isKeyDown(SDL_SCANCODE_UP)){
         m_scene.camera.farPlane++;
     }
-    if(window.isKeyDown(SDL_SCANCODE_DOWN)){
+    if(m_window.isKeyDown(SDL_SCANCODE_DOWN)){
         m_scene.camera.farPlane--;
     }
 
@@ -40,7 +40,7 @@ void Application::manageInputs() {
 
         VulkanCtx vkCtx = {.device = m_device.handle(), .allocator = m_allocator};
         m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-        std::string(SCENES_DIR) + m_uiActions.reload + "/scene.gltf", gpuBuffers);
+        std::string(SCENES_DIR) + m_uiActions.reload + "/scene.gltf", m_gpuBuffers);
         m_uiActions.reqReload = false;
 
         m_guiManager.clearSelection();
@@ -52,14 +52,14 @@ void Application::manageInputs() {
         m_renderer.reloadLights();
     }
 
-    if(window.isKeyPressed(SDL_SCANCODE_F)) {
-        window.setFullscreen(!window.isFulscreen());
+    if(m_window.isKeyPressed(SDL_SCANCODE_F)) {
+        m_window.setFullscreen(!m_window.isFulscreen());
     }
 
     if(!ImGui::GetIO().WantCaptureMouse) {
-        m_cameraController.updateRotation(window, m_scene.camera);
+        m_cameraController.updateRotation(m_window, m_scene.camera);
     }
-    m_cameraController.updateMovement(window, m_scene.camera, m_deltaTime);
+    m_cameraController.updateMovement(m_window, m_scene.camera, m_deltaTime);
 }
 
 void Application::updateDeltaTime() {
@@ -72,17 +72,17 @@ void Application::updateDeltaTime() {
 }
 
 void Application::initialize() {
-    window.createWindow();    
+    m_window.createWindow();    
     
     initializeVulkan();
 
     VulkanCore vkCore = {
         .device = m_device,
-        .instance = vulkanInstance,
+        .instance = m_vulkanInstance,
         .swapchain = m_renderer.getSwapchain()
     };
 
-    m_guiManager.init(window.handle(), vkCore, m_uiActions);
+    m_guiManager.init(m_window.handle(), vkCore, m_uiActions);
 
     m_lastFrameTime = std::chrono::high_resolution_clock::now();
 }
@@ -90,19 +90,19 @@ void Application::initialize() {
 void Application::initializeVulkan() {
     createVulkanInstance();
 
-    window.createSurface(vulkanInstance);
+    m_window.createSurface(m_vulkanInstance);
 
-    m_device.create(window.getSurface());
-    m_device.findPhysicalDevice(vulkanInstance);
+    m_device.create(m_window.getSurface());
+    m_device.findPhysicalDevice(m_vulkanInstance);
     m_device.findGraphicsQueue();
     m_device.createDevice();
     initializeVMA();
 
-    m_renderer.init(&m_device, &m_allocator, &window, 1024);
+    m_renderer.init(&m_device, &m_allocator, &m_window, 1024);
     
     VulkanCtx vkCtx = { .device = m_device.handle(), .allocator = m_allocator };
     m_scene = SceneLoader::loadScene(vkCtx, m_renderer, 
-        std::string(SCENES_DIR) + "car_scene/scene.gltf", gpuBuffers);
+        std::string(SCENES_DIR) + "car_scene/scene.gltf", m_gpuBuffers);
 }
 
 void Application::shutdown() {
@@ -111,7 +111,7 @@ void Application::shutdown() {
     m_guiManager.destroy();
     m_renderer.destroyRenderer();
 
-    for(GPUBuffer& g : gpuBuffers.buffers) {
+    for(GPUBuffer& g : m_gpuBuffers.buffers) {
         vmaDestroyBuffer(m_allocator, g.buffer, g.allocation);
     }
 
@@ -119,35 +119,35 @@ void Application::shutdown() {
         vmaDestroyAllocator(m_allocator);
     }
 
-    window.destroySurface();
+    m_window.destroySurface();
     m_device.destroyDevice();
 
-    if (vulkanInstance) {
-        vkDestroyInstance(vulkanInstance, nullptr);
+    if (m_vulkanInstance) {
+        vkDestroyInstance(m_vulkanInstance, nullptr);
     }
     volkFinalize();
 
-    window.destroyWindow();
+    m_window.destroyWindow();
 }
 
 void Application::run() {
-    running = true;
+    m_running = true;
 
-    while (running) {
+    while (m_running) {
         // m_guiManager.beginFrame();
-        if (!window.pollEvents()) {
-            running = false;
+        if (!m_window.pollEvents()) {
+            m_running = false;
             break;
         }
 
-        if(window.isWindowResized()){
+        if(m_window.isWindowResized()){
             m_renderer.recreateSwapchain();
         }
 
         updateDeltaTime();
         manageInputs();
-        window.updateInputState();
-        m_scene.camera.updateMatrices(window.getWidth(), window.getHeight());
+        m_window.updateInputState();
+        m_scene.camera.updateMatrices(m_window.getWidth(), m_window.getHeight());
 
         render();
     }
@@ -193,11 +193,11 @@ void Application::createVulkanInstance() {
         .ppEnabledExtensionNames = extensions
     };
 
-    if (vkCreateInstance(&instCreateInfo, nullptr, &vulkanInstance) != VK_SUCCESS) {
+    if (vkCreateInstance(&instCreateInfo, nullptr, &m_vulkanInstance) != VK_SUCCESS) {
         throw std::runtime_error("Couldn't create a vulkan instance");
     }
 
-    volkLoadInstance(vulkanInstance);
+    volkLoadInstance(m_vulkanInstance);
 }
 
 void Application::initializeVMA() {
@@ -207,7 +207,7 @@ void Application::initializeVMA() {
         .physicalDevice = m_device.getPhysicalDevice(),
         .device = m_device.handle(),
         .pVulkanFunctions = &vmaFuncInfo,
-        .instance = vulkanInstance,
+        .instance = m_vulkanInstance,
         .vulkanApiVersion = VulkanVersion
     };
 
@@ -220,5 +220,5 @@ void Application::initializeVMA() {
 }
 
 void Application::render() {
-    m_renderer.renderFrame(&window, m_scene, gpuBuffers, m_guiManager);
+    m_renderer.renderFrame(&m_window, m_scene, m_gpuBuffers, m_guiManager);
 }

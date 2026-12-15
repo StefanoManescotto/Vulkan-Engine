@@ -17,8 +17,8 @@ void Camera::translateCamera(glm::vec3 translation) {
 }
 
 void Camera::rotateCamera(float deltaX, float deltaY) {
-    eulerAngles.x -= deltaY;
-    eulerAngles.y -= deltaX;
+    m_eulerAngles.x -= deltaY;
+    m_eulerAngles.y -= deltaX;
 
     /*
         Clamp the rotation around the x axis between -89 and 89.
@@ -26,10 +26,10 @@ void Camera::rotateCamera(float deltaX, float deltaY) {
         GLM module function maps between [0, -2pi] so we first need to add pi and than we subtract it again at the end
     */
     constexpr float limitX = glm::radians(89.0f);
-    eulerAngles.x = glm::clamp(eulerAngles.x, -limitX, limitX);
-    eulerAngles.y = glm::mod(eulerAngles.y + glm::pi<float>(), glm::two_pi<float>()) - glm::pi<float>();
+    m_eulerAngles.x = glm::clamp(m_eulerAngles.x, -limitX, limitX);
+    m_eulerAngles.y = glm::mod(m_eulerAngles.y + glm::pi<float>(), glm::two_pi<float>()) - glm::pi<float>();
 
-    transform.rotateEuler(eulerAngles);
+    transform.rotateEuler(m_eulerAngles);
 
     front = transform.getRotation() * glm::vec3(0.0f, 0.0f, -1.0f);
 }

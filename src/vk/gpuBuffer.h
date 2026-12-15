@@ -1,9 +1,10 @@
 #pragma once
 
-#include "vk/VulkanContext.h"
 #include <vector>
 #include <volk.h>
 #include <vk_mem_alloc.h>
+
+struct VulkanCtx;
 
 struct GPUBuffer {
     VkBuffer buffer;

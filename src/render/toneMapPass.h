@@ -25,5 +25,5 @@ public:
 private:
     VkDevice m_device;
     uint32_t m_pipelineIndex = UINT32_MAX;
-    VkSampler sceneSampler;
+    VkSampler m_sceneSampler;
 };

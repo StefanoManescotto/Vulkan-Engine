@@ -1,7 +1,3 @@
-//
-// Created by stefano on 09/08/26.
-//
-
 #pragma once
 
 #include <glm/vec4.hpp>

@@ -170,5 +170,5 @@ private:
     std::set<VkPipelineLayout> m_layouts;
     std::unordered_map<PipelineKey, uint32_t, PipelineKeyHash> m_lookup;
     VkDevice m_device = nullptr;
-    ShaderManager shaderManager;
+    ShaderManager m_shaderManager;
 };

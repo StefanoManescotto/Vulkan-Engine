@@ -64,7 +64,7 @@ void Window::createWindow() {
 }
 
 void Window::createSurface(VkInstance vkInstance) {
-    this->vkInstance = vkInstance;
+    this->m_vkInstance = vkInstance;
     if (!SDL_Vulkan_CreateSurface(m_window, vkInstance, nullptr, &m_surface)) {
         throw std::runtime_error("Error creating surface");
     }
@@ -120,7 +120,7 @@ void Window::destroyWindow() {
 
 void Window::destroySurface() {
     if (m_surface) {
-        vkDestroySurfaceKHR(vkInstance, m_surface, nullptr);
+        vkDestroySurfaceKHR(m_vkInstance, m_surface, nullptr);
         m_surface = nullptr;
     }
 }

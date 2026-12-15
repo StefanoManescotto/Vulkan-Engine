@@ -1,11 +1,7 @@
-//
-// Created by stefano on 29/07/26.
-//
-
 #pragma once
 
 #include <volk.h>
-#include "vk_mem_alloc.h"
+#include <vk_mem_alloc.h>
 
 struct GPUImageConfig {
     VkFormat format = VK_FORMAT_UNDEFINED;

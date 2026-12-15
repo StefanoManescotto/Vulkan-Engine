@@ -1,4 +1,6 @@
 #include "lightSystem.h"
+#include "gpuLight.h"
+
 #include <glm/geometric.hpp>
 
 void loadCustomLights(std::vector<GPULight>& lights) {

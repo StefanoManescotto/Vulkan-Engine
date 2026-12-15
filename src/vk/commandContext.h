@@ -1,7 +1,3 @@
-//
-// Created by stefano on 10/08/26.
-//
-
 #pragma once
 
 #include <functional>
